@@ -31,6 +31,26 @@ not current instruction.
 
 ## Immediate continuity
 
+- Downloads visual redesign is operator-accepted on the emulator. Its source candidate is
+  `feat/downloads-visual-redesign`; publication follows the guarded Development workflow. It
+  retains the existing acquisition tracker,
+  polling, ledger, readiness, section membership, and Details routing. `DownloadsPage` presents
+  Active, Processing, and Recently Completed as one sectioned `LazyVerticalGrid` using
+  `DiscoverItemCard` poster artwork, title/year styling, focus treatment, and type badges; it does
+  not use `CardGrid` or add filters/ribbons. Stable acquisition keys and section-aware lazy indexes
+  anchor first-card Back and Details-return focus/scroll restoration. Emulator Back from the second
+  card and a deeper row returned to the absolute first card; first-card Back navigated normally.
+  Details return, drawer navigation, and page re-entry passed. The final local run passed 75
+  Downloads tests and 1,257 JVM tests overall, Fast validation, Debug assembly, and diff checks.
+  Physical-TV acceptance is outstanding. Active and Processing were empty during final emulator
+  acceptance, so Back across populated sections and final-build active-download animation and
+  revised countdown behavior were not exercised live. The earlier emulator `onStartJob` ANRs
+  remain unattributed. Seerr supplies no authoritative ARR timing snapshot timestamp: a successful
+  Mosaic poll cannot prove the ETA was refreshed. Countdown reconciliation retains expired source
+  values through temporary timing loss so unchanged cached estimates cannot restart, while revised
+  values may start a new deadline. Focus changes must not create metadata/network reads. Runtime
+  stability and error remediation is the next separate workstream; do not bundle it here.
+
 - Movie Quick Request Phase 1 is an uncommitted local candidate on
   `feat/movie-quick-request`, based on merged Watchlist main `accf48a1`. It overlays existing
   Seerr-backed movie grids; Jellyfin-local cards and TV remain untouched. Reuse

@@ -33,6 +33,316 @@ class DownloadsPageTest {
     private val now = Instant.parse("2026-08-31T12:00:00Z")
 
     @Test
+    fun visualOrderingUsesStableRequestAndAvailabilityTimes() {
+        val older = request(1, updatedAt = now.minusSeconds(120).toString())
+        val newer = request(2, updatedAt = now.minusSeconds(60).toString())
+        val firstCompleted = request(3, availableAt = now.minusSeconds(30).toString())
+        val lastCompleted = request(4, availableAt = now.minusSeconds(10).toString())
+        val sections =
+            (listOf(older, newer, firstCompleted, lastCompleted).toDownloadSections(now.toEpochMilli()))
+                .sortedForDisplay()
+
+        assertEquals(listOf("2_movie", "1_movie"), sections.processing.map { it.key })
+        assertEquals(listOf("4_movie", "3_movie"), sections.completed.map { it.key })
+    }
+
+    @Test
+    fun visualOrderingDoesNotDependOnChangingProgress() {
+        val older = request(10, updatedAt = now.minusSeconds(120).toString())
+        val newer = request(11, updatedAt = now.minusSeconds(60).toString())
+        val first = DownloadDisplayItem("10_movie", "Older", DownloadStatusLabel.IN_PROGRESS, 0.8f, null, false, older)
+        val second = DownloadDisplayItem("11_movie", "Newer", DownloadStatusLabel.IN_PROGRESS, 0.1f, null, false, newer)
+        val before = DownloadSections(listOf(first, second), emptyList(), emptyList()).sortedForDisplay()
+        val after =
+            DownloadSections(
+                listOf(first.copy(progress = 0.95f), second.copy(progress = 0.7f)),
+                emptyList(),
+                emptyList(),
+            ).sortedForDisplay()
+
+        assertEquals(listOf("11_movie", "10_movie"), before.active.map { it.key })
+        assertEquals(before.active.map { it.key }, after.active.map { it.key })
+    }
+
+    @Test
+    fun backFromSecondCardAndDeepSectionsTargetsAbsoluteFirstResult() {
+        val first = DownloadDisplayItem("1_movie", "First", DownloadStatusLabel.IN_PROGRESS, 0.2f, null, false, request(1))
+        val second = DownloadDisplayItem("2_movie", "Second", DownloadStatusLabel.IN_PROGRESS, 0.3f, null, false, request(2))
+        val processing = DownloadDisplayItem("3_movie", "Processing", DownloadStatusLabel.FINISHING, null, null, false, request(3))
+        val completed = DownloadDisplayItem("4_movie", "Completed", DownloadStatusLabel.AVAILABLE, null, null, true, request(4))
+        val sections = DownloadSections(listOf(first, second), listOf(processing), listOf(completed))
+
+        for (focused in listOf(second.key, processing.key, completed.key)) {
+            assertEquals(DownloadsBackTarget(first.key, 1), downloadsBackTarget(sections, focused, true, true))
+        }
+        assertEquals(null, downloadsBackTarget(sections, first.key, true, true))
+        assertEquals(null, downloadsBackTarget(sections, second.key, true, false))
+        assertEquals(null, downloadsBackTarget(sections, second.key, false, true))
+        assertEquals(null, downloadsBackTarget(sections, "removed_movie", true, true))
+    }
+
+    @Test
+    fun backTargetTracksFirstNonemptySectionDuringLiveTransitions() {
+        val processing = DownloadDisplayItem("3_movie", "Processing", DownloadStatusLabel.FINISHING, null, null, false, request(3))
+        val completed = DownloadDisplayItem("4_movie", "Completed", DownloadStatusLabel.AVAILABLE, null, null, true, request(4))
+        val active = DownloadDisplayItem("1_movie", "Active", DownloadStatusLabel.IN_PROGRESS, 0.2f, null, false, request(1))
+        val withoutActive = DownloadSections(emptyList(), listOf(processing), listOf(completed))
+
+        assertEquals(DownloadsBackTarget(processing.key, 1), downloadsBackTarget(withoutActive, completed.key, true, true))
+        assertEquals(null, downloadsBackTarget(withoutActive, processing.key, true, true))
+        assertEquals(null, downloadsBackTarget(DownloadSections(emptyList(), emptyList(), listOf(completed)), completed.key, true, true))
+        assertEquals(
+            DownloadsBackTarget(active.key, 1),
+            downloadsBackTarget(DownloadSections(listOf(active), listOf(processing), listOf(completed)), completed.key, true, true),
+        )
+    }
+
+    @Test
+    fun firstCardActionTargetSurvivesTransientGridFocusLossDuringBackDispatch() {
+        val first = DownloadDisplayItem("1_movie", "First", DownloadStatusLabel.AVAILABLE, null, null, true, request(1))
+        val second = DownloadDisplayItem("2_movie", "Second", DownloadStatusLabel.AVAILABLE, null, null, true, request(2))
+        val sections = DownloadSections(emptyList(), emptyList(), listOf(first, second))
+
+        assertEquals(DownloadsBackTarget(first.key, 1), downloadsBackTarget(sections, second.key, true, true))
+        assertEquals(null, downloadsBackTarget(sections, second.key, true, false))
+        assertEquals(DownloadsBackTarget(first.key, 1), downloadsFirstCardTarget(sections))
+        assertEquals(null, downloadsFirstCardTarget(DownloadSections(emptyList(), emptyList(), emptyList())))
+    }
+
+    @Test
+    fun posterProgressOnlyUsesAuthoritativeActiveValues() {
+        val active = DownloadDisplayItem("12_movie", "Movie", DownloadStatusLabel.IN_PROGRESS, 0.42f, null, false, request(12))
+
+        assertEquals(0.42f, active.authoritativeProgress() ?: -1f, 0.0001f)
+        assertEquals(null, active.copy(progress = null).authoritativeProgress())
+        assertEquals(null, active.copy(progress = Float.NaN).authoritativeProgress())
+        assertEquals(null, active.copy(progress = 1.2f).authoritativeProgress())
+        assertEquals(null, active.copy(status = DownloadStatusLabel.FINISHING).authoritativeProgress())
+        assertEquals(null, active.copy(status = DownloadStatusLabel.AVAILABLE).authoritativeProgress())
+    }
+
+    @Test
+    fun posterAnimationNeverExceedsLatestProgressAfterCorrection() {
+        assertEquals(0.42f, capAnimatedDownloadProgress(0.6f, 0.42f), 0.0001f)
+        assertEquals(0.3f, capAnimatedDownloadProgress(0.3f, 0.42f), 0.0001f)
+        assertEquals(0f, capAnimatedDownloadProgress(-0.1f, 0.42f), 0.0001f)
+    }
+
+    @Test
+    fun progressRailKeepsFilledAndUnfilledBoundsSeparate() {
+        assertEquals(0f, progressRailFillEnd(240f, 0f), 0.0001f)
+        assertEquals(100.8f, progressRailFillEnd(240f, 0.42f), 0.0001f)
+        assertEquals(240f, progressRailFillEnd(240f, 1f), 0.0001f)
+        assertEquals(240f, progressRailFillEnd(240f, 1.2f), 0.0001f)
+        assertEquals(0f, progressRailFillEnd(240f, -0.1f), 0.0001f)
+    }
+
+    @Test
+    fun zeroAnimatorScaleDisablesContinuousDownloadEffects() {
+        assertTrue(isDownloadMotionEnabled(1f))
+        assertTrue(isDownloadMotionEnabled(0.5f))
+        assertEquals(false, isDownloadMotionEnabled(0f))
+        assertEquals(false, isDownloadMotionEnabled(Float.NaN))
+    }
+
+    @Test
+    fun railModeMatchesEveryAcquisitionStageWithoutInventingProgress() {
+        val item = DownloadDisplayItem("12_movie", "Movie", DownloadStatusLabel.IN_PROGRESS, 0.42f, null, false, request(12))
+        assertEquals(DownloadRailMode.DETERMINATE, item.railMode())
+        assertEquals(DownloadRailMode.SCANNER, item.copy(progress = null).railMode())
+        assertEquals(DownloadRailMode.SCANNER, item.copy(progress = Float.NaN).railMode())
+        listOf(DownloadStatusLabel.QUEUEING, DownloadStatusLabel.QUEUED, DownloadStatusLabel.FINISHING).forEach { status ->
+            assertEquals(DownloadRailMode.SCANNER, item.copy(status = status, progress = null).railMode())
+        }
+        listOf(DownloadStatusLabel.AVAILABLE, DownloadStatusLabel.PROBLEM).forEach { status ->
+            assertEquals(DownloadRailMode.NONE, item.copy(status = status, progress = null).railMode())
+        }
+    }
+
+    @Test
+    fun activityClockRequiresActiveDestinationForegroundVisibleCardAndMotion() {
+        assertTrue(canAnimateDownloadActivity(true, true, true, true, DownloadRailMode.DETERMINATE))
+        assertTrue(canAnimateDownloadActivity(true, true, true, true, DownloadRailMode.SCANNER))
+        assertEquals(false, canAnimateDownloadActivity(false, true, true, true, DownloadRailMode.SCANNER))
+        assertEquals(false, canAnimateDownloadActivity(true, false, true, true, DownloadRailMode.SCANNER))
+        assertEquals(false, canAnimateDownloadActivity(true, true, false, true, DownloadRailMode.SCANNER))
+        assertEquals(false, canAnimateDownloadActivity(true, true, true, false, DownloadRailMode.SCANNER))
+        assertEquals(false, canAnimateDownloadActivity(true, true, true, true, DownloadRailMode.NONE))
+    }
+
+    @Test
+    fun countdownUsesAbsoluteEstimateAndAcceptsCorrections() {
+        val wall = now.toEpochMilli()
+        val first =
+            reconcileDownloadCountdown(
+                null,
+                DownloadTiming(remainingSeconds = 300, completionEpochMillis = wall + 45_000),
+                wall,
+                10_000,
+            )!!
+        assertEquals(45L, first.sampledRemainingSeconds)
+        assertEquals(55_000L, first.deadlineElapsedMillis)
+        val unchanged =
+            reconcileDownloadCountdown(
+                first,
+                DownloadTiming(remainingSeconds = 300, completionEpochMillis = wall + 45_000),
+                wall + 8_000,
+                18_000,
+            )!!
+        assertEquals(55_000L, unchanged.deadlineElapsedMillis)
+        assertEquals(37L, unchanged.sampledRemainingSeconds)
+        val corrected =
+            reconcileDownloadCountdown(
+                unchanged,
+                DownloadTiming(completionEpochMillis = wall + 90_000),
+                wall + 16_000,
+                26_000,
+            )!!
+        assertEquals(74L, corrected.sampledRemainingSeconds)
+    }
+
+    @Test
+    fun unchangedRelativeSnapshotDoesNotRestartCountdownAndCrossesOneMinute() {
+        val wall = now.toEpochMilli()
+        val timing = DownloadTiming(remainingSeconds = 65)
+        val first = reconcileDownloadCountdown(null, timing, wall, 10_000)!!
+        assertEquals(65L, first.sampledRemainingSeconds)
+        assertEquals(false, canRunDownloadCountdown(true, true, true, first))
+        val repeated = reconcileDownloadCountdown(first, timing, wall + 8_000, 18_000)!!
+        assertEquals(first.deadlineElapsedMillis, repeated.deadlineElapsedMillis)
+        assertEquals(57L, repeated.sampledRemainingSeconds)
+        assertTrue(canRunDownloadCountdown(true, true, true, repeated))
+        assertEquals(56L, repeated.remainingSeconds(19_000))
+        assertEquals(false, canRunDownloadCountdown(false, true, true, repeated))
+        assertEquals(false, canRunDownloadCountdown(true, false, true, repeated))
+        assertEquals(false, canRunDownloadCountdown(true, true, false, repeated))
+    }
+
+    @Test
+    fun relativeEstimateAcceptsCorrectionsAndExpiresWithoutRestarting() {
+        val wall = now.toEpochMilli()
+        val first = reconcileDownloadCountdown(null, DownloadTiming(remainingSeconds = 45), wall, 10_000)!!
+        val increased = reconcileDownloadCountdown(first, DownloadTiming(remainingSeconds = 70), wall + 8_000, 18_000)!!
+        assertEquals(70L, increased.sampledRemainingSeconds)
+        val expired = reconcileDownloadCountdown(increased, DownloadTiming(remainingSeconds = 70), wall + 90_000, 100_000)!!
+        assertEquals(0L, expired.sampledRemainingSeconds)
+        assertEquals(increased.deadlineElapsedMillis, expired.deadlineElapsedMillis)
+        assertEquals(false, canRunDownloadCountdown(true, true, true, expired))
+        val unavailable = reconcileDownloadCountdown(expired, null, wall + 91_000, 101_000)!!
+        assertEquals(0L, downloadDisplayedRemainingSeconds(unavailable, 101_000))
+        assertEquals(false, unavailable.timingAvailable)
+        val returned = reconcileDownloadCountdown(unavailable, DownloadTiming(remainingSeconds = 70), wall + 92_000, 102_000)!!
+        assertEquals(expired.deadlineElapsedMillis, returned.deadlineElapsedMillis)
+        assertEquals(0L, returned.sampledRemainingSeconds)
+    }
+
+    @Test
+    fun expiredAbsoluteDoesNotReviveFromUnchangedRelativeTiming() {
+        val wall = now.toEpochMilli()
+        val timing = DownloadTiming(remainingSeconds = 15, completionEpochMillis = wall + 5_000, acquisitionIdentity = "download-a")
+        val first = reconcileDownloadCountdown(null, timing, wall, 10_000)!!
+        assertEquals(5L, first.sampledRemainingSeconds)
+        assertEquals(15L, first.sourceRelativeSeconds)
+
+        val expired = reconcileDownloadCountdown(first, timing, wall + 6_000, 16_000)!!
+        assertEquals(first.deadlineElapsedMillis, expired.deadlineElapsedMillis)
+        assertEquals(0L, expired.sampledRemainingSeconds)
+        assertEquals(0L, downloadDisplayedRemainingSeconds(expired, 16_000))
+        val repeated = reconcileDownloadCountdown(expired, timing, wall + 14_000, 24_000)!!
+        assertEquals(expired.deadlineElapsedMillis, repeated.deadlineElapsedMillis)
+        assertEquals(0L, repeated.sampledRemainingSeconds)
+
+        val unavailable = reconcileDownloadCountdown(repeated, null, wall + 15_000, 25_000)!!
+        assertEquals(0L, downloadDisplayedRemainingSeconds(unavailable, 25_000))
+        val returned = reconcileDownloadCountdown(unavailable, timing, wall + 16_000, 26_000)!!
+        assertEquals(0L, returned.sampledRemainingSeconds)
+        assertEquals(first.deadlineElapsedMillis, returned.deadlineElapsedMillis)
+    }
+
+    @Test
+    fun revisedTimingAndChangedAcquisitionIdentityCanEstablishNewDeadline() {
+        val wall = now.toEpochMilli()
+        val first =
+            reconcileDownloadCountdown(
+                null,
+                DownloadTiming(remainingSeconds = 15, completionEpochMillis = wall + 5_000, acquisitionIdentity = "download-a"),
+                wall,
+                10_000,
+            )!!
+        val expired =
+            reconcileDownloadCountdown(
+                first,
+                DownloadTiming(remainingSeconds = 15, completionEpochMillis = wall + 5_000, acquisitionIdentity = "download-a"),
+                wall + 6_000,
+                16_000,
+            )!!
+        val revised =
+            reconcileDownloadCountdown(
+                expired,
+                DownloadTiming(remainingSeconds = 20, completionEpochMillis = wall + 5_000, acquisitionIdentity = "download-a"),
+                wall + 7_000,
+                17_000,
+            )!!
+        assertEquals(20L, revised.sampledRemainingSeconds)
+        assertEquals(DownloadCountdownSource.RELATIVE, revised.source)
+        val repeated =
+            reconcileDownloadCountdown(
+                revised,
+                DownloadTiming(remainingSeconds = 20, completionEpochMillis = wall + 5_000, acquisitionIdentity = "download-a"),
+                wall + 10_000,
+                20_000,
+            )!!
+        assertEquals(revised.deadlineElapsedMillis, repeated.deadlineElapsedMillis)
+        assertEquals(17L, repeated.sampledRemainingSeconds)
+
+        val newAcquisition =
+            reconcileDownloadCountdown(
+                repeated,
+                DownloadTiming(remainingSeconds = 20, acquisitionIdentity = "download-b"),
+                wall + 12_000,
+                22_000,
+            )!!
+        assertEquals(20L, newAcquisition.sampledRemainingSeconds)
+        assertEquals("download-b", newAcquisition.acquisitionIdentity)
+    }
+
+    @Test
+    fun stalledRefreshExpiryHidesLongEstimateWithoutContinuousTicks() {
+        val wall = now.toEpochMilli()
+        val estimate = reconcileDownloadCountdown(null, DownloadTiming(remainingSeconds = 120), wall, 10_000)!!
+        assertEquals(false, canRunDownloadCountdown(true, true, true, estimate))
+        assertTrue(canObserveDownloadExpiry(true, true, true, estimate))
+        assertEquals(false, canObserveDownloadExpiry(false, true, true, estimate))
+        assertEquals(false, canObserveDownloadExpiry(true, false, true, estimate))
+        assertEquals(false, canObserveDownloadExpiry(true, true, false, estimate))
+        assertEquals(120L, downloadDisplayedRemainingSeconds(estimate, 11_000))
+        assertEquals(0L, downloadDisplayedRemainingSeconds(estimate, 130_000))
+    }
+
+    @Test
+    fun invalidOrMissingTimingNeverStartsCountdown() {
+        val wall = now.toEpochMilli()
+        assertEquals(59L, "00:00:59".toPositiveCountdownSeconds())
+        assertEquals(135L, "00:02:15".toPositiveCountdownSeconds())
+        listOf(null, "00:00:00", "garbage", "00:61:00", "-1:00:00").forEach {
+            assertEquals(null, it.toPositiveCountdownSeconds())
+        }
+        assertEquals(
+            0L,
+            reconcileDownloadCountdown(null, DownloadTiming(completionEpochMillis = wall - 1), wall, 10_000)?.sampledRemainingSeconds,
+        )
+        assertEquals(null, reconcileDownloadCountdown(null, DownloadTiming(remainingSeconds = -1), wall, 10_000))
+        val expiredAbsolute =
+            reconcileDownloadCountdown(
+                null,
+                DownloadTiming(remainingSeconds = 59, completionEpochMillis = wall - 1),
+                wall,
+                10_000,
+            )!!
+        assertEquals(0L, expiredAbsolute.sampledRemainingSeconds)
+    }
+
+    @Test
     fun completedRequestWithUnavailablePhysicalMediaDoesNotBecomeAvailable() {
         for (type in listOf("movie", "tv")) {
             val request =

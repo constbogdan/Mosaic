@@ -57,6 +57,17 @@ Code is split into several packages:
 - `ui` - User interface code and ViewModels
 - `util` - Utility classes and functions
 
+### Downloads presentation
+
+`ui/downloads/DownloadsPage.kt` owns the sectioned poster grid and its display-only animation,
+countdown, Back, and focus-restoration state. Acquisition discovery, classification, polling, and
+Jellyfin readiness remain with the shared tracker and data services; a presentation change must
+not infer completion from elapsed time or change those services. The grid reuses
+`DiscoverItemCard` with a Downloads-specific poster overlay, while retaining stable acquisition
+keys across live status updates. `DownloadsPageTest` covers section boundaries, focus targets,
+progress presentation, and ETA reconciliation. Active-download visuals and physical-TV remote
+behavior still require runtime acceptance; JVM tests cannot establish them.
+
 ### Settings
 
 There are a few different ways user settings are stored:
