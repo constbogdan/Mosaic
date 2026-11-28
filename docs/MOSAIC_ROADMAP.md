@@ -51,6 +51,11 @@ Downloads, Discover, Watchlist, Collections, and Suggestions. See
 
 ### Acquisition and library integrity
 
+- Completed and emulator-accepted Downloads visual redesign: a sectioned poster-card grid with
+  acquisition overlays, progress activity, remaining-time presentation, and custom-page focus,
+  Back and Details-return behavior. Tracker membership and polling remain unchanged. Physical-TV
+  acceptance, Back across simultaneously populated sections, and live active-download animation/
+  countdown acceptance remain outstanding.
 - Continue real-world hardening of acquisition tracking and Jellyfin readiness.
 - Improve progress, completion feedback, and low-storage guidance.
 - Preserve contextual season-integrity evaluation from trusted expectations plus fresh Jellyfin and

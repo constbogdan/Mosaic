@@ -1039,10 +1039,13 @@
     <string name="no_favorites_found">No favorites found!</string>
     <string name="downloads">Downloads</string>
     <string name="active_downloads">Active</string>
-    <string name="processing_downloads">Queued / Finishing</string>
+    <string name="processing_downloads">Processing</string>
     <string name="recently_completed_downloads">Recently Completed</string>
     <string name="no_downloads">No acquisitions to show</string>
-    <string name="download_season_title">%1$s · Season %2$d</string>
+    <string name="download_progress_percent">%1$d%% downloaded</string>
+    <string name="download_time_left_hours_minutes">%1$dh %2$dm left</string>
+    <string name="download_time_left_minutes_seconds">%1$dm %2$ds left</string>
+    <string name="download_time_left_seconds">%1$ds left</string>
     <string name="download_status_queueing">Queueing</string>
     <string name="download_status_queued">Queued</string>
     <string name="download_status_in_progress">In progress</string>
@@ -1064,9 +1067,6 @@
     <string name="acquisition_reason_space">Insufficient space</string>
     <string name="acquisition_reason_client">Download client unavailable</string>
     <string name="acquisition_reason_import">Import failed</string>
-    <string name="download_timing_remaining">%1$s remaining</string>
-    <string name="download_timing_eta">ETA %1$s</string>
-    <string name="download_timing_remaining_eta">%1$s remaining · ETA %2$s</string>
     <string name="movie">Movie</string>
     <string name="tv_series">TV Series</string>
     <string name="incomplete">Incomplete</string>

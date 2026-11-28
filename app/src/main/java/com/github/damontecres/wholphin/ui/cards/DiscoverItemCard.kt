@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,6 +76,7 @@ fun DiscoverItemCard(
     artworkAlpha: Float = 1f,
     artworkColorFilter: ColorFilter? = null,
     bottomBadge: String? = null,
+    posterOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val focused by interactionSource.collectIsFocusedAsState()
     var focusedAfterDelay by remember { mutableStateOf(false) }
@@ -222,6 +224,7 @@ fun DiscoverItemCard(
                         )
                     }
                 }
+                posterOverlay?.invoke(this)
             }
         }
         if (showTitles) {
