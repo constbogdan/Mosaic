@@ -261,6 +261,26 @@ not current instruction.
   Downloads now suppresses only its AVAILABLE top-right status overlay; emulator Recently
   Completed cards showed no checkmark while Active percentages and Processing icons remained.
 
+- Collections Back physical-TV follow-up (2026-12-02): the operator accepted the isolated
+  Experiment B conditional boundary focusability correction on a physical Chromecast using
+  both Chromecast and TV remotes. The operator reports trace evidence that later-card
+  Collections Back reaches `CardGrid` on KeyUp, first-card Back reaches native navigation,
+  member-to-poster Back executes once, poster Back reaches `NavDisplay` and pops one destination,
+  and the originating collection card is restored. No duplicate navigation occurred in the
+  captured physical scenarios. This supersedes the pending physical acceptance above; it does
+  not erase the failed published v1.0.127 result. Compose UI 1.12.1 maps Back/Escape to
+  `FocusDirection.Exit`; the always-focusable `CustomPageFocus` ancestor could consume KeyDown
+  by taking focus from a child before Back delivery. The approved production correction retains
+  that boundary as a loading focus owner but sets `canFocus = !childHasFocus` after a child takes
+  focus. It adds no Back handler, dispatcher bridge, or remote-specific behavior. Automated
+  and emulator evidence remain distinct from the operator-confirmed, trace-verified physical
+  acceptance. The earlier emulator duplicate-callback risk is not disproven by the captured
+  physical paths. Loading, empty, error, and dialog scenarios beyond those paths remain untested.
+  Native-first simplification using Discover/Library browsing patterns is a separate initiative;
+  their varying state-specific focus handoffs are not yet a drop-in replacement. Focus acquisition
+  timing and destination-resume interaction ownership also remain open, outside this maintenance
+  correction. Keep the uncommitted diagnostic worktree and evidence isolated from production.
+
 - G29/D-029 investigation on `origin/main` `2aceaedc` found two distinct Seerr TMDb collection populations. `/library/collections` counts distinct member IDs when separately fetched TMDb movie status is `Released` **or** Seerr's existing physical-library override applies; the numerator counts strict global Seerr `AVAILABLE`, not current-user Jellyfin playability or watched state. Generic `GET /collection/:id` returns all TMDb parts and does not include the per-member TMDb status used by the count rule; Mosaic deduplicates and sorts all returned movie parts. The operator accepts James Bond's 10/26 badge but reports 27 detail members, including an unwanted Planned title. No request-correlated James Bond payload or physical-override state was captured. Do not repair this by client-side date math, by treating `mediaInfo.status` as TMDb release status, or by changing canonical TMDb membership. A Seerr-owned shared eligibility/detail contract with snapshot provenance must precede a dependent Mosaic member-list change. Movie-link and Similar destinations currently pass null counts; null is not zero. Mosaic's badge currently shows `0/N` or `Count unavailable`; the approved presentation is positive known `available/total` only. Seerr's `stale` flag can mean a healthy active refresh over last-good data, so the normal-screen technical sentence is independently removable without disabling error/partial reporting. Collection member `UNKNOWN` maps to full-opacity artwork and is not proof of current-user absence; explicit PENDING/PROCESSING/BLOCKLISTED/DELETED already dim. G29 and G28 remain partial, B07 is not authorized. Full source/evidence boundaries are in `C:/Projects/mosaic-diagnostics/D029_G29_TMDB_COLLECTIONS_ASSESSMENT.md`.
 
 - G29 follow-up: a second operator example, TMDb collection `1611146`, has a correct 1/1 badge but two detail parts; the extra `In Production` movie has a **nonempty** 2027 release date. The Bond Planned member has an empty one. `TmdbCollection.parts` is a summary type without movie production status; the existing detail response exposes only release date and optional Seerr media availability, not the count's production-status observation or physical-history class. The override includes both current `active` and retained `archived`, not just currently playable items. Therefore neither a Mosaic-only date filter nor `mediaInfo.status` can match the count. Reuse Seerr's existing predicate and expose an eligible-ID/detail contract while preserving canonical parts. Exact disputed IDs, deployed payloads and physical classes were not captured; no production URL was queried. G25 notice and G28 dimming remain separate.

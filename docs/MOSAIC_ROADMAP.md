@@ -115,6 +115,9 @@ Downloads, Discover, Watchlist, Collections, and Suggestions. See
 ## Engineering direction
 
 - Centralize reusable media state incrementally rather than replacing all upstream models.
+- Keep the operator-accepted conditional custom-page focus boundary as a narrow maintenance
+  correction. Evaluate native Discover/Library browsing focus patterns separately before broader
+  simplification; loading/empty/error ownership and focus-restoration timing remain open questions.
 - Keep integrations optional and preserve graceful degradation.
 - Prefer native GitHub/Git/Gradle capabilities over custom lifecycle state.
 - Revisit performance, dependencies, security tooling, or cross-repository standardization only from

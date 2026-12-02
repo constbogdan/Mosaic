@@ -30,6 +30,7 @@ fun rememberCustomPageFocusOwner(
 ): Modifier {
     val pageFocusRequester = remember { FocusRequester() }
     var pageHasFocus by remember { mutableStateOf(false) }
+    var childHasFocus by remember { mutableStateOf(false) }
 
     LaunchedEffect(pageFocusRequester) {
         if (isTop && claimInitialFocus) pageFocusRequester.tryRequestFocus()
@@ -46,8 +47,12 @@ fun rememberCustomPageFocusOwner(
 
     return Modifier
         .focusRequester(pageFocusRequester)
-        .onFocusChanged { pageHasFocus = it.isFocused }
-        .focusProperties {
+        .onFocusChanged {
+            pageHasFocus = it.isFocused
+            childHasFocus = it.hasFocus && !it.isFocused
+        }.focusProperties {
+            // Own focus while loading, but do not intercept a child's Back-as-Exit traversal.
+            canFocus = !childHasFocus
             onEnter = {
                 if (isTop) {
                     if (ribbonVisible) {

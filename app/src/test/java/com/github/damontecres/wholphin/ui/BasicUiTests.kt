@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -27,6 +28,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -3148,6 +3150,48 @@ class BasicUiTests {
         composeTestRule.onNodeWithText("Avatar").assertIsNotFocused()
         composeTestRule.runOnIdle { loading.value = false }
         composeTestRule.onNodeWithText("First card").assertIsFocused()
+        composeTestRule.onNodeWithText("Avatar").assertIsNotFocused()
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land")
+    fun custom_page_boundary_owns_loading_but_not_child_focus_exit() {
+        val contentReady = mutableStateOf(false)
+        var exitHandled = true
+        lateinit var focusManager: androidx.compose.ui.focus.FocusManager
+        composeTestRule.setContent {
+            focusManager = LocalFocusManager.current
+            val cardFocus = remember { FocusRequester() }
+            WholphinTheme {
+                Row {
+                    Button(onClick = {}) { Text("Avatar") }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .then(
+                                rememberCustomPageFocusOwner(
+                                    isTop = true,
+                                    contentReady = contentReady.value,
+                                    mayFocusGrid = true,
+                                    gridFocusRequester = cardFocus,
+                                ),
+                            ).testTag("Page boundary"),
+                    ) {
+                        if (contentReady.value) {
+                            Button(onClick = {}, modifier = Modifier.focusRequester(cardFocus)) { Text("Card") }
+                        } else {
+                            Text("Loading")
+                        }
+                    }
+                }
+            }
+        }
+        composeTestRule.onNodeWithTag("Page boundary").assertIsFocused()
+        composeTestRule.runOnIdle { contentReady.value = true }
+        composeTestRule.onNodeWithText("Card").assertIsFocused()
+        composeTestRule.runOnIdle { exitHandled = focusManager.moveFocus(FocusDirection.Exit) }
+        Assert.assertFalse(exitHandled)
+        composeTestRule.onNodeWithText("Card").assertIsFocused()
         composeTestRule.onNodeWithText("Avatar").assertIsNotFocused()
     }
 
