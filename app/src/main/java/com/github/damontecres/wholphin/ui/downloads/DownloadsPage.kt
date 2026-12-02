@@ -140,6 +140,8 @@ private const val SHIMMER_CYCLE_MILLIS = 1700
 private const val STRIPE_CYCLE_MILLIS = 900
 private const val SCANNER_TRAVERSAL_MILLIS = 1500
 
+internal fun showDownloadStatusBadge(status: DownloadStatusLabel): Boolean = status != DownloadStatusLabel.AVAILABLE
+
 private data class DownloadActivityClock(
     val shimmer: State<Float>,
     val stripes: State<Float>,
@@ -745,50 +747,52 @@ private fun BoxScope.DownloadStatusOverlay(
     val statusDescription =
         displayed?.let { stringResource(R.string.download_progress_percent, (it * 100).toInt()) }
             ?: stringResource(item.status.stringResource)
-    Box(
-        modifier =
-            Modifier
-                .align(Alignment.TopEnd)
-                .padding(4.dp)
-                .background(AppColors.TransparentBlack50, RoundedCornerShape(8.dp))
-                .semantics { contentDescription = statusDescription }
-                .padding(horizontal = 6.dp, vertical = 3.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (displayed != null) {
-            Text("${(displayed * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.labelSmall)
-        } else if (item.status == DownloadStatusLabel.PROBLEM) {
-            Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFFB4AB), modifier = Modifier.size(16.dp))
-        } else {
-            val glyph =
-                when (item.status) {
-                    DownloadStatusLabel.QUEUEING,
-                    DownloadStatusLabel.FINISHING,
-                    -> R.string.fa_arrows_rotate
+    if (showDownloadStatusBadge(item.status)) {
+        Box(
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .background(AppColors.TransparentBlack50, RoundedCornerShape(8.dp))
+                    .semantics { contentDescription = statusDescription }
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (displayed != null) {
+                Text("${(displayed * 100).toInt()}%", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            } else if (item.status == DownloadStatusLabel.PROBLEM) {
+                Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFFB4AB), modifier = Modifier.size(16.dp))
+            } else {
+                val glyph =
+                    when (item.status) {
+                        DownloadStatusLabel.QUEUEING,
+                        DownloadStatusLabel.FINISHING,
+                        -> R.string.fa_arrows_rotate
 
-                    DownloadStatusLabel.QUEUED -> R.string.fa_clock
+                        DownloadStatusLabel.QUEUED -> R.string.fa_clock
 
-                    DownloadStatusLabel.IN_PROGRESS -> R.string.fa_download
+                        DownloadStatusLabel.IN_PROGRESS -> R.string.fa_download
 
-                    DownloadStatusLabel.AVAILABLE -> R.string.fa_check
+                        DownloadStatusLabel.AVAILABLE -> R.string.fa_check
 
-                    DownloadStatusLabel.PROBLEM -> R.string.fa_check
-                }
-            val tint =
-                when (item.status) {
-                    DownloadStatusLabel.QUEUEING,
-                    DownloadStatusLabel.QUEUED,
-                    -> AppColors.Discover.Yellow
+                        DownloadStatusLabel.PROBLEM -> R.string.fa_check
+                    }
+                val tint =
+                    when (item.status) {
+                        DownloadStatusLabel.QUEUEING,
+                        DownloadStatusLabel.QUEUED,
+                        -> AppColors.Discover.Yellow
 
-                    DownloadStatusLabel.IN_PROGRESS,
-                    DownloadStatusLabel.FINISHING,
-                    -> AppColors.Discover.Purple
+                        DownloadStatusLabel.IN_PROGRESS,
+                        DownloadStatusLabel.FINISHING,
+                        -> AppColors.Discover.Purple
 
-                    DownloadStatusLabel.AVAILABLE -> Color(0xFF9BE7A0)
+                        DownloadStatusLabel.AVAILABLE -> Color(0xFF9BE7A0)
 
-                    DownloadStatusLabel.PROBLEM -> Color(0xFFFFB4AB)
-                }
-            Text(stringResource(glyph), fontFamily = FontAwesome, fontSize = 15.sp, color = tint)
+                        DownloadStatusLabel.PROBLEM -> Color(0xFFFFB4AB)
+                    }
+                Text(stringResource(glyph), fontFamily = FontAwesome, fontSize = 15.sp, color = tint)
+            }
         }
     }
     if (item.status == DownloadStatusLabel.IN_PROGRESS && countdownEstimate != null) {

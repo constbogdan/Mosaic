@@ -2357,6 +2357,7 @@ class BasicUiTests {
         val second = DiscoverItem(43, SeerrItemType.MOVIE, "Aliens", null, null, SeerrAvailability.AVAILABLE, null, null, null, null, null)
         val destination = Destination.SeerrCollection(7, 1, 1, "viewer")
         val vm = mockk<SeerrCollectionDetailsViewModel>(relaxed = true)
+        every { vm.isCollectionTop(destination) } returns true
         every { vm.state } returns
             MutableStateFlow(
                 CollectionDetailsState(
@@ -2392,10 +2393,70 @@ class BasicUiTests {
     }
 
     @Test
+    fun collection_details_remote_back_key_consumes_in_page_step_without_popping() {
+        val movie = DiscoverItem(42, SeerrItemType.MOVIE, "Alien", null, null, SeerrAvailability.AVAILABLE, null, null, null, null, null)
+        val destination = Destination.SeerrCollection(7, 1, 1, "viewer")
+        val vm = mockk<SeerrCollectionDetailsViewModel>(relaxed = true)
+        every { vm.isCollectionTop(destination) } returns true
+        every { vm.state } returns
+            MutableStateFlow(
+                CollectionDetailsState(
+                    owner = "viewer",
+                    collectionId = 7,
+                    details = CollectionDetailsData(7, "Alien Collection", null, null, null, listOf(movie)),
+                ),
+            )
+        var backs = 0
+        composeTestRule.setContent {
+            WholphinTheme {
+                BackHandler { backs++ }
+                SeerrCollectionDetails(destination, viewModel = vm)
+            }
+        }
+        composeTestRule.onNodeWithTag("collectionPoster").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        composeTestRule.onAllNodes(hasText("Alien") and hasClickAction())[0].assertIsFocused().performKeyInput { pressKey(Key.Back) }
+        composeTestRule.onNodeWithTag("collectionPoster").assertIsFocused()
+        Assert.assertEquals(0, backs)
+        composeTestRule.onNodeWithTag("collectionPoster").performKeyInput { pressKey(Key.Back) }
+        // The Compose key injector does not invoke the activity's Back dispatcher.
+        Assert.assertEquals(0, backs)
+        composeTestRule.runOnIdle { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+        Assert.assertEquals(1, backs)
+    }
+
+    @Test
+    fun collection_details_inactive_destination_cannot_intercept_back_dispatch() {
+        val movie = DiscoverItem(42, SeerrItemType.MOVIE, "Alien", null, null, SeerrAvailability.AVAILABLE, null, null, null, null, null)
+        val destination = Destination.SeerrCollection(7, 1, 1, "viewer")
+        val vm = mockk<SeerrCollectionDetailsViewModel>(relaxed = true)
+        every { vm.isCollectionTop(destination) } returns false
+        every { vm.state } returns
+            MutableStateFlow(
+                CollectionDetailsState(
+                    owner = "viewer",
+                    collectionId = 7,
+                    details = CollectionDetailsData(7, "Alien Collection", null, null, null, listOf(movie)),
+                    similar = listOf(CollectionDetailsData(8, "Another Collection", null, null, null, emptyList())),
+                    similarFocusedId = 8,
+                ),
+            )
+        var backs = 0
+        composeTestRule.setContent {
+            WholphinTheme {
+                BackHandler { backs++ }
+                SeerrCollectionDetails(destination, viewModel = vm)
+            }
+        }
+        composeTestRule.runOnIdle { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+        Assert.assertEquals(1, backs)
+    }
+
+    @Test
     fun collection_details_initial_back_exits_from_focused_overview() {
         val movie = DiscoverItem(42, SeerrItemType.MOVIE, "Alien", null, null, SeerrAvailability.AVAILABLE, null, null, null, null, null)
         val destination = Destination.SeerrCollection(7, 1, 1, "viewer")
         val vm = mockk<SeerrCollectionDetailsViewModel>(relaxed = true)
+        every { vm.isCollectionTop(destination) } returns true
         every { vm.state } returns
             MutableStateFlow(
                 CollectionDetailsState(
@@ -2420,20 +2481,24 @@ class BasicUiTests {
     }
 
     @Test
-    fun collection_details_back_from_similar_focuses_disabled_poster_then_exits() {
+    fun collection_details_back_from_similar_restores_member_then_overview_then_exits() {
         val movie = DiscoverItem(42, SeerrItemType.MOVIE, "Alien", null, null, SeerrAvailability.AVAILABLE, null, null, null, null, null)
         val destination = Destination.SeerrCollection(7, 1, 1, "viewer")
         val vm = mockk<SeerrCollectionDetailsViewModel>(relaxed = true)
-        every { vm.state } returns
+        every { vm.isCollectionTop(destination) } returns true
+        val state =
             MutableStateFlow(
                 CollectionDetailsState(
                     owner = "viewer",
                     collectionId = 7,
                     details = CollectionDetailsData(7, "Alien Collection", null, null, null, listOf(movie)),
                     similar = listOf(CollectionDetailsData(8, "Another Collection", null, null, null, emptyList())),
-                    similarFocusedId = 8,
                 ),
             )
+        every { vm.state } returns state
+        every { vm.focusSimilar(any()) } answers {
+            state.value = state.value.copy(similarFocusedId = firstArg())
+        }
         var backs = 0
         composeTestRule.setContent {
             WholphinTheme {
@@ -2441,7 +2506,13 @@ class BasicUiTests {
                 SeerrCollectionDetails(destination, viewModel = vm)
             }
         }
-        composeTestRule.onAllNodes(hasText("Another Collection") and hasClickAction())[0].assertIsFocused()
+        composeTestRule.onNodeWithTag("collectionPoster").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        composeTestRule.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(1)
+        composeTestRule.onAllNodes(hasText("Another Collection") and hasClickAction())[0].requestFocus().assertIsFocused()
+        composeTestRule.runOnIdle { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeTestRule.onAllNodes(hasText("Alien") and hasClickAction())[0].assertIsFocused()
+        composeTestRule.onNodeWithTag("collectionPreviewTitle").assertTextEquals("Alien")
+        Assert.assertEquals(0, backs)
         composeTestRule.runOnIdle { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
         composeTestRule.onNodeWithTag("collectionPoster").assertIsFocused().assertIsDisplayed()
         Assert.assertEquals(0, backs)
@@ -2456,6 +2527,7 @@ class BasicUiTests {
         val second = DiscoverItem(43, SeerrItemType.MOVIE, "Aliens", null, null, SeerrAvailability.UNKNOWN, null, null, null, null, null)
         val destination = Destination.SeerrCollection(7, 0, 1, "viewer")
         val vm = mockk<SeerrCollectionDetailsViewModel>(relaxed = true)
+        every { vm.isCollectionTop(destination) } returns true
         every { vm.state } returns
             MutableStateFlow(
                 CollectionDetailsState(
