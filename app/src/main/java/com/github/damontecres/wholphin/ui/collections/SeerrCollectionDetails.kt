@@ -67,6 +67,25 @@ import com.github.damontecres.wholphin.ui.tryRequestFocus
 
 internal enum class CollectionFocusSection { POSTER, MOVIES, SIMILAR }
 
+internal enum class CollectionBackAction { MEMBER, OVERVIEW }
+
+internal fun collectionBackAction(
+    isTop: Boolean,
+    isResumed: Boolean,
+    backShortcutArmed: Boolean,
+    focusSection: CollectionFocusSection?,
+    hasDetails: Boolean,
+    requestOpen: Boolean,
+    hasMember: Boolean,
+): CollectionBackAction? {
+    if (!isTop || !isResumed || !backShortcutArmed || !hasDetails || requestOpen) return null
+    return when (focusSection) {
+        CollectionFocusSection.SIMILAR -> if (hasMember) CollectionBackAction.MEMBER else CollectionBackAction.OVERVIEW
+        CollectionFocusSection.MOVIES -> CollectionBackAction.OVERVIEW
+        CollectionFocusSection.POSTER, null -> null
+    }
+}
+
 internal val collectionHeaderHeight = 226.dp
 internal val collectionOverviewPosterWidth = 115.dp
 
@@ -109,6 +128,7 @@ internal fun SeerrCollectionDetails(
     var retryHadFocus by remember(destination.entryToken) { mutableStateOf(false) }
     var focusSection by remember(destination.entryToken) { mutableStateOf<CollectionFocusSection?>(null) }
     var backShortcutArmed by rememberSaveable(destination.entryToken) { mutableStateOf(state.similarFocusedId != null) }
+    var handledBackKeyDown by remember(destination.entryToken) { mutableStateOf(false) }
     var lastSimilarFocusId by rememberSaveable(destination.entryToken) { mutableStateOf<Int?>(null) }
     var similarEntryFocused by remember(destination.entryToken) { mutableStateOf(false) }
     var memberFocusEpoch by remember(destination.entryToken) { mutableStateOf(0L) }
@@ -185,6 +205,30 @@ internal fun SeerrCollectionDetails(
         previewFocus = previewFocus.posterFocused()
         overviewFocusEpoch++
     }
+    val priorMemberId =
+        previewFocus.lastMemberId?.takeIf { id -> currentDetails?.movies?.any { it.id == id } == true }
+            ?: currentDetails?.movies?.getOrNull(state.focusedIndex)?.id
+    val returnToMember: () -> Unit = {
+        priorMemberId?.let { previewFocus = previewFocus.returningToMember(it) }
+        memberFocusEpoch++
+    }
+    val backAction =
+        collectionBackAction(
+            isTop = isTop,
+            isResumed = entryResumed,
+            backShortcutArmed = backShortcutArmed,
+            focusSection = focusSection,
+            hasDetails = currentDetails != null,
+            requestOpen = state.request != null,
+            hasMember = priorMemberId != null,
+        )
+    val handleInPageBack: () -> Unit = {
+        when (backAction) {
+            CollectionBackAction.MEMBER -> returnToMember()
+            CollectionBackAction.OVERVIEW -> restoreOverview()
+            null -> Unit
+        }
+    }
     val enterMembers: () -> Boolean = {
         val first = currentDetails?.movies?.firstOrNull()
         if (first == null) {
@@ -210,14 +254,9 @@ internal fun SeerrCollectionDetails(
     DisposableEffect(viewModel, destination.collectionId, destination.owner, destination.entryToken) {
         onDispose { viewModel.onScreenHidden(destination.entryToken) }
     }
-    BackHandler(
-        enabled =
-            backShortcutArmed &&
-                focusSection in setOf(CollectionFocusSection.MOVIES, CollectionFocusSection.SIMILAR) &&
-                state.owner == destination.owner && state.details != null && state.request == null,
-    ) {
-        restoreOverview()
-    }
+    // A focused card can receive Back as a key event or through the activity dispatcher.
+    // Consume the key-down path once; the dispatcher handles only a delivery without that key.
+    BackHandler(enabled = backAction != null && !handledBackKeyDown) { handleInPageBack() }
     LaunchedEffect(overviewFocusEpoch) {
         if (overviewFocusEpoch > 0) {
             withFrameNanos { }
@@ -265,6 +304,24 @@ internal fun SeerrCollectionDetails(
             .fillMaxSize()
             .then(pageFocusModifier)
             .onPreviewKeyEvent {
+                if (it.key == Key.Back) {
+                    when (it.type) {
+                        KeyEventType.KeyDown -> {
+                            if (backAction != null) {
+                                if (it.nativeKeyEvent.repeatCount == 0) handleInPageBack()
+                                handledBackKeyDown = true
+                                return@onPreviewKeyEvent true
+                            }
+                        }
+
+                        KeyEventType.KeyUp -> {
+                            if (handledBackKeyDown) {
+                                handledBackKeyDown = false
+                                return@onPreviewKeyEvent true
+                            }
+                        }
+                    }
+                }
                 if (it.type == KeyEventType.KeyDown) {
                     if (it.key in setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)) {
                         backShortcutArmed = true
@@ -430,10 +487,7 @@ internal fun SeerrCollectionDetails(
                                 if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                 when {
                                     focusSection == CollectionFocusSection.SIMILAR && it.key == Key.DirectionUp -> {
-                                        (previewFocus.lastMemberId ?: movies.getOrNull(state.focusedIndex)?.id)?.let { memberId ->
-                                            previewFocus = previewFocus.returningToMember(memberId)
-                                        }
-                                        memberFocusEpoch++
+                                        returnToMember()
                                         true
                                     }
 
@@ -499,6 +553,11 @@ internal fun SeerrCollectionDetails(
                                                 viewModel.focusSimilar(it)
                                                 previewFocus = previewFocus.similarFocused(it)
                                             },
+                                            onBlur = { id ->
+                                                if (focusSection == CollectionFocusSection.SIMILAR && lastSimilarFocusId == id) {
+                                                    focusSection = null
+                                                }
+                                            },
                                             onOpen = {
                                                 backShortcutArmed = true
                                                 viewModel.openSimilar(it)
@@ -553,6 +612,7 @@ private fun SimilarCollectionsRow(
     columns: Int,
     drawerFocusRequester: FocusRequester?,
     onFocus: (Int) -> Unit,
+    onBlur: (Int) -> Unit,
     onOpen: (Int) -> Unit,
     onFocusTargetReady: () -> Unit,
 ) {
@@ -619,7 +679,9 @@ private fun SimilarCollectionsRow(
                                     } else {
                                         Modifier
                                     },
-                                ).onFocusChanged { if (it.isFocused) onFocus(item.id) },
+                                ).onFocusChanged {
+                                    if (it.isFocused) onFocus(item.id) else onBlur(item.id)
+                                },
                     )
                 }
             }

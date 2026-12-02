@@ -33,6 +33,14 @@ class DownloadsPageTest {
     private val now = Instant.parse("2026-08-31T12:00:00Z")
 
     @Test
+    fun completedCardsOmitOnlyTheDownloadsStatusBadge() {
+        assertTrue(!showDownloadStatusBadge(DownloadStatusLabel.AVAILABLE))
+        for (status in DownloadStatusLabel.entries.filterNot { it == DownloadStatusLabel.AVAILABLE }) {
+            assertTrue(showDownloadStatusBadge(status))
+        }
+    }
+
+    @Test
     fun visualOrderingUsesStableRequestAndAvailabilityTimes() {
         val older = request(1, updatedAt = now.minusSeconds(120).toString())
         val newer = request(2, updatedAt = now.minusSeconds(60).toString())

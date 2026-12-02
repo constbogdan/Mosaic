@@ -243,6 +243,24 @@ not current instruction.
   unattributed and was not reproduced during later bounded testing; the previously reported
   unspecified regression is still uncharacterized. No backend changes were made.
 
+- Collections Details Back follow-up (2026-12-02, physical-TV acceptance pending): the original
+  Details-level `BackHandler` treated MOVIES and SIMILAR identically, restoring the collection
+  overview. Its enablement also lacked active-destination gating, so an outgoing collection entry
+  retained during a nested navigation transition could claim the next destination's Back. The
+  corrective in-page contract is Similar -> previously focused member (using the typed member
+  anchor and CardGrid's visibility-preserving focus request), member -> overview, then overview ->
+  NavDisplay's ordinary one-entry pop. Handle a focused content Back key-down once and consume its
+  key-up, with a focus/destination-scoped dispatcher fallback for remotes that deliver Back through
+  the activity. Do not intercept drawer or request-dialog Back, or let an inactive collection entry
+  consume it. A nested return must retain each entry's saved Similar card and scroll. On the
+  configured emulator, Back from Recommended restored the previously focused second member,
+  nested Underworld restored its parent Recommended card, and a third-level Conan return restored
+  Highlander's Conan card before returning one destination to 47 Ronin. Overview Back restored
+  the originating Collections grid card. Focused JVM tests, Fast validation, and Debug assembly
+  passed. Deep/offscreen restoration and physical-TV remote acceptance remain separate gates.
+  Downloads now suppresses only its AVAILABLE top-right status overlay; emulator Recently
+  Completed cards showed no checkmark while Active percentages and Processing icons remained.
+
 - G29/D-029 investigation on `origin/main` `2aceaedc` found two distinct Seerr TMDb collection populations. `/library/collections` counts distinct member IDs when separately fetched TMDb movie status is `Released` **or** Seerr's existing physical-library override applies; the numerator counts strict global Seerr `AVAILABLE`, not current-user Jellyfin playability or watched state. Generic `GET /collection/:id` returns all TMDb parts and does not include the per-member TMDb status used by the count rule; Mosaic deduplicates and sorts all returned movie parts. The operator accepts James Bond's 10/26 badge but reports 27 detail members, including an unwanted Planned title. No request-correlated James Bond payload or physical-override state was captured. Do not repair this by client-side date math, by treating `mediaInfo.status` as TMDb release status, or by changing canonical TMDb membership. A Seerr-owned shared eligibility/detail contract with snapshot provenance must precede a dependent Mosaic member-list change. Movie-link and Similar destinations currently pass null counts; null is not zero. Mosaic's badge currently shows `0/N` or `Count unavailable`; the approved presentation is positive known `available/total` only. Seerr's `stale` flag can mean a healthy active refresh over last-good data, so the normal-screen technical sentence is independently removable without disabling error/partial reporting. Collection member `UNKNOWN` maps to full-opacity artwork and is not proof of current-user absence; explicit PENDING/PROCESSING/BLOCKLISTED/DELETED already dim. G29 and G28 remain partial, B07 is not authorized. Full source/evidence boundaries are in `C:/Projects/mosaic-diagnostics/D029_G29_TMDB_COLLECTIONS_ASSESSMENT.md`.
 
 - G29 follow-up: a second operator example, TMDb collection `1611146`, has a correct 1/1 badge but two detail parts; the extra `In Production` movie has a **nonempty** 2027 release date. The Bond Planned member has an empty one. `TmdbCollection.parts` is a summary type without movie production status; the existing detail response exposes only release date and optional Seerr media availability, not the count's production-status observation or physical-history class. The override includes both current `active` and retained `archived`, not just currently playable items. Therefore neither a Mosaic-only date filter nor `mediaInfo.status` can match the count. Reuse Seerr's existing predicate and expose an eligible-ID/detail contract while preserving canonical parts. Exact disputed IDs, deployed payloads and physical classes were not captured; no production URL was queried. G25 notice and G28 dimming remain separate.

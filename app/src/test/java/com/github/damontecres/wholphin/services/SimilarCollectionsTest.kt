@@ -705,6 +705,63 @@ class SimilarCollectionsTest {
             }
         }
 
+    @Test fun multipleNestedCollectionsRetainIndependentSimilarAnchorsOnUnwind() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val originBackend = Backend().apply { reads = listOf(read(listOf(8))) }
+                val middleBackend = Backend().apply { reads = listOf(read(listOf(9))) }
+                val leafBackend = Backend().apply { reads = listOf(read()) }
+                val stack = mutableListOf<Destination>()
+                val navigation = mockk<NavigationManager>(relaxed = true)
+                every { navigation.backStack } returns stack
+                every { navigation.navigateTo(any()) } answers {
+                    stack.add(firstArg())
+                    Unit
+                }
+                val origin = viewModel(MutableStateFlow(session("one", originBackend)), navigation)
+                val middle = viewModel(MutableStateFlow(session("one", middleBackend)), navigation)
+                val leaf = viewModel(MutableStateFlow(session("one", leafBackend)), navigation)
+                val originEntry = Destination.SeerrCollection(7, null, null, "one", UUID.randomUUID().toString())
+                stack.add(originEntry)
+                origin.show(7, "one", originEntry.entryToken)
+                runCurrent()
+                origin.focusSimilar(8)
+                origin.openSimilar(8)
+                val middleEntry = stack.last() as Destination.SeerrCollection
+                assertEquals(8, middleEntry.collectionId)
+                origin.onScreenHidden()
+
+                middle.show(8, "one", middleEntry.entryToken)
+                runCurrent()
+                middle.focusSimilar(9)
+                middle.openSimilar(9)
+                val leafEntry = stack.last() as Destination.SeerrCollection
+                assertEquals(9, leafEntry.collectionId)
+                middle.onScreenHidden()
+                leaf.show(9, "one", leafEntry.entryToken)
+                runCurrent()
+
+                leaf.onScreenHidden()
+                stack.removeLast()
+                middle.show(8, "one", middleEntry.entryToken)
+                runCurrent()
+                assertEquals(9, middle.state.value.similarFocusedId)
+                assertEquals(1, middleBackend.triggerCalls)
+
+                middle.onScreenHidden()
+                stack.removeLast()
+                origin.show(7, "one", originEntry.entryToken)
+                runCurrent()
+                assertEquals(8, origin.state.value.similarFocusedId)
+                assertEquals(1, originBackend.triggerCalls)
+                origin.onScreenHidden()
+                advanceUntilIdle()
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
     @Test fun sessionSwitchCancelsOldMetadataAndObservation() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))

@@ -80,6 +80,29 @@ class CollectionDetailsPreviewTest {
         assertEquals(CollectionPreviewSelection.Movie(12), state.returningToMember(12).selection)
     }
 
+    @Test fun backReturnsSimilarToMemberThenMemberToOverviewOnlyForActiveContent() {
+        fun action(
+            section: CollectionFocusSection?,
+            isTop: Boolean = true,
+            isResumed: Boolean = true,
+            armed: Boolean = true,
+            hasDetails: Boolean = true,
+            requestOpen: Boolean = false,
+            hasMember: Boolean = true,
+        ) = collectionBackAction(isTop, isResumed, armed, section, hasDetails, requestOpen, hasMember)
+
+        assertEquals(CollectionBackAction.MEMBER, action(CollectionFocusSection.SIMILAR))
+        assertEquals(CollectionBackAction.OVERVIEW, action(CollectionFocusSection.MOVIES))
+        assertEquals(CollectionBackAction.OVERVIEW, action(CollectionFocusSection.SIMILAR, hasMember = false))
+        assertNull(action(CollectionFocusSection.POSTER))
+        assertNull(action(null))
+        assertNull(action(CollectionFocusSection.SIMILAR, isTop = false))
+        assertNull(action(CollectionFocusSection.SIMILAR, isResumed = false))
+        assertNull(action(CollectionFocusSection.SIMILAR, armed = false))
+        assertNull(action(CollectionFocusSection.SIMILAR, hasDetails = false))
+        assertNull(action(CollectionFocusSection.SIMILAR, requestOpen = true))
+    }
+
     @Test fun moviePreviewUsesOnlyLoadedMetadataAndDoesNotInventCounts() {
         val date = LocalDate.of(2027, 3, 2)
         val details = collection(movie(11, "First", "Synopsis", "movie-poster", SeerrAvailability.PARTIALLY_AVAILABLE, date))
