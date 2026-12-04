@@ -312,6 +312,8 @@ suspend fun seerrLogin(
 ): User =
     when (authMethod) {
         SeerrAuthMethod.LOCAL -> {
+            // Seerr's optional CSRF middleware issues its cookies/token on a safe GET.
+            client.settingsApi.settingsPublicGet()
             client.authApi.authLocalPost(
                 AuthLocalPostRequest(
                     email = username ?: "",
@@ -322,6 +324,7 @@ suspend fun seerrLogin(
         }
 
         SeerrAuthMethod.JELLYFIN -> {
+            client.settingsApi.settingsPublicGet()
             client.authApi.authJellyfinPost(
                 AuthJellyfinPostRequest(
                     username = username ?: "",

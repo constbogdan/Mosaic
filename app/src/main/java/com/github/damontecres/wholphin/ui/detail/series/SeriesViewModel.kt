@@ -133,6 +133,7 @@ class SeriesViewModel
         private val extrasService: ExtrasService,
         val streamChoiceService: StreamChoiceService,
         val serverReportService: ServerReportService,
+        val subtitleIssueReportService: com.github.damontecres.wholphin.services.SubtitleIssueReportService,
         private val userPreferencesService: UserPreferencesService,
         private val backdropService: BackdropService,
         private val seerrService: SeerrService,

@@ -31,6 +31,213 @@ not current instruction.
 
 ## Immediate continuity
 
+- Subtitle issue reporting is an **operator-accepted Development publication candidate** on
+  `feat/subtitle-issue-reporting`. The approved product direction supersedes the
+  earlier Jellyfin Bearer transport: Mosaic now targets ordinary Seerr-authenticated
+  `POST /api/v1/issue` with an opt-in `idempotentSubtitle: true` contract. The
+  Seerr custom-v1.0.57 is deployed; the implementation source remains in the
+  `feat/native-subtitle-issue` reference worktree. Ordinary issue creation and
+  the PR #39 Jellyfin Web endpoint remain backward-compatible.
+  The opt-in response is 201 `{status: created}` or 200
+  `{status: already-reported}`, using one shared SQLite/PostgreSQL transaction
+  keyed by Seerr Media ID plus exact season/episode scope. The existing public
+  settings response advertises `nativeSubtitleIssueIdempotency: true`; Mosaic
+  must see this before POST because older servers silently ignore unknown body
+  fields and might otherwise create a duplicate. The operator subsequently confirmed
+  physical Chromecast Movie, Series and Episode submissions, requester attribution,
+  duplicate/already-reported handling, and reporting after resolution. Special
+  episodes were unavailable for physical testing.
+  Mosaic resolves the selected Jellyfin item/parent Series TMDb ID through its
+  existing Jellyfin data and Seerr movie/TV details, then sends Seerr `Media.id`
+  and exact scope. It uses the current per-user Seerr cookie session, never the
+  Jellyfin access token, and refuses shared API-key mode because Seerr would
+  attribute it to administrator user 1. Its embedded issue OpenAPI model had
+  `mediaid` instead of `mediaId` and omitted scope fields; the spec is corrected
+  and the generated client remains build-only. The ordinary Seerr client now
+  retains `_csrf`/`XSRF-TOKEN` cookies and supplies `X-XSRF-TOKEN` on writes;
+  a safe public-settings GET precedes Seerr login when CSRF protection is enabled.
+  Movie/Series/Episode Details actions and Season/Episode context-menu actions
+  remain at the previously emulator-reviewed positions. A regular Season needs
+  a positive index; an individual Special Episode uses exact 0/N coordinates.
+  Parent/metadata failure never broadens to a Series-wide issue. Season reporting
+  is only exposed through long-press on a Jellyfin-backed Season card in Series
+  Details; it was not accessible during operator physical acceptance. The revised
+  native client contract passed the operator checks above, but season, specials,
+  and the proposed reason-selection interaction remain unaccepted;
+  previous no-network fixture screenshots and Debug 1.0.128 acceptance describe
+  the superseded Bearer candidate, not native issue submission. The earlier
+  Seerr-custom HTTPS/proxy investigation is suspended, and the PR #39 Jellyfin
+  Web endpoint, Injector and settings are deliberately retained for compatibility.
+  The operator has now approved the ordinary PR/Development publication workflow;
+  Stable promotion remains unauthorized.
+
+  2026-12-03 physical Chromecast dry-run diagnosis: the action click and coroutine
+  executed, and the current Seerr session had Jellyfin auth, CREATE_ISSUES and
+  `nativeSubtitleIssueIdempotency=true`, but the preflight identity check returned
+  `SESSION_CHANGED` before media lookup or POST. The old feedback mapping silently
+  ignored that result. The linked local account rows matched; Seerr stores the
+  Jellyfin GUID in its original API spelling, which may omit UUID hyphens, whereas
+  the old check compared it literally with `UUID.toString()`. The candidate now
+  compares only equivalent 32-hex GUIDs and still rejects mismatched/malformed
+  identities; a genuine mismatch produces a visible reconnect message. Unexpected
+  action exceptions also use the existing error toast. The diagnostic APK blocked
+  POST and submitted no live issue; temporary trace code is excluded from the
+  corrected candidate. The configured physical-device Seerr URL was HTTP while
+  the operator's separate capability probe used HTTPS. This did not cause the
+  observed pre-request stop, but end-to-end native POST transport remains untested
+  on the device. Emulator Movie Details was blocked by intermittent Jellyfin
+  loading during the diagnostic run. The later operator physical acceptance,
+  rather than the dry-run trace or fixture tests, establishes native submissions.
+
+  The earlier 2026-12-04 reason-selection/preflight blocker has been superseded
+  by deployed Seerr `custom-v1.0.58` (PR #72), whose public settings advertise
+  `nativeSubtitleIssueStatus: true` and whose CSRF-protected
+  `POST /api/v1/issue/subtitle-status` returns privacy-safe exact and aggregate
+  `none/open/resolved` results across all reporters. The earlier conclusion
+  remains important: `GET /api/v1/issue` limits a user with
+  CREATE_ISSUES alone to their own reports, has no media/scope filter, and is
+  paginated. Movie/TV Details expose all issues to CREATE_ISSUES users but
+  `Media.filter` deliberately removes `problemSeason` and `problemEpisode`.
+  The embedded Mosaic schema also omits `mediaInfo.issues`. Consequently Mosaic
+  cannot safely decide that no other user has an open issue at the selected TV
+  scope from those older reads. The new status operation is the only preflight
+  source; absent capability, malformed response or read failure is unknown,
+  never `none`. The unpublished Mosaic candidate uses one session-scoped,
+  bounded in-memory status store for proactive Details action color and fresh
+  exact-scope reporting preflight. Cached presentation color never authorizes
+  issue submission; unknown fresh status fails closed. Native issue POST remains
+  the atomic authority if another user submits between read and write. The
+  reason dialog offers Missing and Out of sync. The dedicated selected-season
+  button added in the first candidate has been removed by operator decision;
+  Season-card long-press remains its reporting entry point. The standalone Episode Details
+  ribbon has a direct action; its own More menu had no reporting callback to
+  remove. This is **not** the selected-episode ribbon below the carousel in `SeriesOverview`.
+  The former is a separate `Destination.MediaItem(EPISODE)` surface. Ordinary
+  `BaseItem.destination()` redirects an episode with both `seriesId` and
+  `seasonId` to `SeriesOverview`; it selects standalone Episode Details when
+  those parent identifiers are incomplete, or a caller supplies a
+  `destinationOverride`. An episode can still have a valid `seriesId`, season
+  number and episode number without `seasonId`, so retaining the standalone
+  report action covers a real supported route without broadening issue scope.
+  The actual
+  selected-episode ribbon is `FocusedEpisodeFooter`; its More menu is constructed
+  by `SeriesOverview` and shares context-menu logic with episode-card long-press.
+  The correction adds the action to this footer and hides it only from this
+  footer's More menu, retaining long-press and standalone Episode Details access.
+  No poster indicator or Seerr change is part of this candidate.
+  The operator physically accepted 24 of 28 checks: Movie/Series/Season/Episode
+  reporting, both reasons and descriptions, cross-user duplicate prevention,
+  requester attribution, retry after resolution, neutral/amber/green states,
+  exact parent/child isolation, Back cancellation/focus, season switching and
+  Season-card long-press. Special episodes, status-read failure feedback,
+  unknown-status submission refusal, and ordinary browsing/playback during
+  status-service outage remain unaccepted.
+  On confirmed 201 created or 200 already-reported, update the observable exact
+  status to open immediately and known Series/Season parent aggregate statuses
+  to open without altering parent exact statuses. A scope-only status map was
+  insufficient when the lazy action had not yet learned its item-to-scope key;
+  the same session-scoped store now owns that bounded mapping. A prior in-flight
+  status response must not overwrite confirmed submission. On Details entry,
+  start the read when the item becomes available, not when a lazy ribbon button
+  happens to compose. Revisit displays a valid cached status immediately but
+  must still refresh authoritatively on every genuine Details entry or resume.
+  Cache TTL never means a resolved issue ceases to exist, and a
+  failed refresh does not erase the last known presentation; fresh preflight
+  still returns unknown and refuses the popup. Exact status alone controls
+  duplicate eligibility; Series/Season visual state may use aggregate status.
+  Operator-observed ~134-second report latency disappeared after disabling an
+  obsolete Moonfin Seerr webhook. Treat it as operationally resolved without
+  claiming the precise backend notification-to-response relationship is proven.
+  The local default-debug candidate compiled and assembled as 1.0.128 (code
+  128), with a universal debug APK. Fast validation passed 1,283 JVM tests;
+  after final cache/session refinements, changed-scope pre-commit, 23 focused
+  subtitle JVM tests and diff hygiene passed again. Emulator `emulator-5554` retained app
+  data: a Movie Details D-pad action opened the two-choice popup after live
+  read-only status preflight, Missing had initial focus, Right selected Out of
+  sync, Back cancelled to the report action, and a second Back returned to the
+  originating card. That older candidate's selected-season interface exposed
+  a button which was later removed per operator decision. No reason was selected
+  and no live issue was created in the emulator. These are historical emulator
+  observations; the later operator results above establish physical acceptance.
+  The refined uncommitted candidate passed the repository Fast gate with 1,291
+  JVM tests (28 focused subtitle tests), zero failures/skips, changed-scope
+  formatting, and diff hygiene; Default Debug assembly passed. The updated
+  universal 1.0.128/code-128 APK was installed on `emulator-5554` with data
+  retained. The final-build Movie action and both equal-width, single-line
+  popup states were captured; D-pad Right selected Out of sync and Back restored
+  the Movie action focus without submission. The Series Overview season tabs
+  no longer show the dedicated action. The episode action remains in the native
+  standalone Episode Details ribbon by source inspection; its More menu had no
+  report callback, and the selected-episode More still contained reporting.
+  This earlier emulator run did not reach Episode Details for a
+  screenshot. The Series Overview episode card's ordinary OK action launched
+  playback, not Episode Details; that emulator playback was exited immediately,
+  and no further playback validation was attempted. No live issue was created.
+  Amber/green/aggregate-only screenshots
+  require safe isolated state fixtures or existing report-bearing items and are
+  not established by the neutral emulator capture. Physical acceptance of the
+  SR01/SR03/SR05/SR07/SR08 refinements remains separate from the prior 24 checks.
+
+  Latest physical correction feedback: immediate amber, stable preflight label,
+  resolved-report eligibility, single-line reasons, popup Back, season long-press,
+  and aggregate parent indications passed. Three defects remained: an externally
+  resolved issue stayed amber after leaving and reopening Details; the fixed
+  190-dp-per-button reason popup was too wide; and the selected-episode carousel
+  footer lacked the direct action while its More menu retained it. The status
+  regression came from using a still-valid cache on the new Details composition
+  while the observer only forced a read after a later resume count. The current
+  correction refreshes on every genuine Details entry/resume, preserving the
+  cached display until the response and still using fresh exact-scope preflight.
+  Confirmed submission must reject older in-flight reads but never pin Open
+  against a *later* authoritative resolution or deletion; detaching old pending
+  reads on submission is necessary so a later refresh does not join them. The
+  popup now uses native expanding button widths in a compact centered row.
+  The final candidate passed Fast (1,294 JVM tests in 110 suites, zero
+  failures/errors/skips), changed-scope formatting, diff hygiene and Default
+  Debug assembly. Universal debug 1.0.128/code 128 APK SHA-256
+  `6D692AFA9E9F6A8B268A77C4F33F8BB18040A87F770BC37CB0CE04D6129A8460`
+  was installed on `emulator-5554` with app data retained. On its actual
+  selected-season Ancient Powers screen, D-pad Down/Right reached the new
+  episode footer action; More retained Choose Subtitles but not reporting;
+  Missing and Out of sync expanded in a compact single-line popup; Back
+  restored the report action; selecting E2 updated the episode preview without
+  starting playback. Final-build screenshots are under ignored
+  `.logs/subtitle-r1/`. No reason was submitted and no live issue was created.
+  Automated lifecycle coverage proves refresh on new Details composition while
+  ordinary recomposition does not trigger a read; the test Activity may emit
+  more than one initial resume, so the test does not assert exactly one read.
+  External resolution/deletion reconciliation has isolated store coverage but
+  was not revalidated with an existing live issue on the emulator. Special
+  episodes, status-service failure/unknown feedback, outage browsing/playback,
+  cached revisit responsiveness, and physical-TV acceptance of these
+  corrections were outstanding at this checkpoint. Do not infer them from the
+  earlier 24 accepted checks or from neutral-state screenshots.
+
+  Final physical-TV acceptance of the same diagnostic APK passed all 16
+  targeted refinement checks: 4/4 status lifecycle (immediate amber, external
+  resolution to green on Details re-entry, external deletion to neutral, prompt
+  cached revisit); 4/4 popup (compact spacing, single-line labels, stable
+  dimensions, Back focus restoration); and 8/8 selected-episode ribbon (direct
+  action between Favorite and More, expansion, More deduplication while Choose
+  Subtitles remains, exact selected-episode target/status, neutral sibling, and
+  Season-card long-press). Prior Movie/Series/Season/Episode submission,
+  cross-user duplicate, and requester-attribution acceptance remains valid.
+  Special Episode reporting, explicit feedback on failed status retrieval,
+  unknown-status submission refusal, and ordinary browsing/playback during
+  status-service outage were not physically exercised. Isolated tests cover
+  0/N Special Episode scope and refusal of season-wide 0/0, unknown/failed
+  preflight refusing submission with status-error feedback, and independent
+  ordinary action focus/click behavior while status is unavailable; this is
+  not a substitute for physical outage acceptance. Reporting latency was
+  operationally resolved by disabling the obsolete Moonfin Seerr webhook;
+  its precise backend causal chain was not established. The exact and
+  aggregate statuses are separate: only exact status governs report eligibility.
+  Neutral/unknown shows `Report subtitle issue`, exact open is amber
+  `Subtitle issue reported`, exact resolved is green `Issue resolved`, and
+  aggregate-only Series/Season open displays an amber descendant-issue label.
+  The session-scoped cache is bounded, no continuous polling is added, and
+  Details re-entry refreshes authoritatively while retaining cached color.
+
 - Downloads visual redesign is operator-accepted on the emulator. Its source candidate is
   `feat/downloads-visual-redesign`; publication follows the guarded Development workflow. It
   retains the existing acquisition tracker,

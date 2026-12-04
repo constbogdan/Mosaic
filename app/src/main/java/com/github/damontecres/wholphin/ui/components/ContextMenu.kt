@@ -10,6 +10,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +27,7 @@ import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.ItemPlayback
 import com.github.damontecres.wholphin.data.model.Person
 import com.github.damontecres.wholphin.preferences.PlayerBackend
+import com.github.damontecres.wholphin.services.supportsSubtitleIssueReport
 import com.github.damontecres.wholphin.ui.letNotEmpty
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.util.supportedPlayableTypes
@@ -50,6 +53,7 @@ sealed interface ContextMenu {
         val canRemoveNextUp: Boolean,
         val actions: ContextMenuActions,
         val showRemoveFromPlaylist: Boolean = false,
+        val showReportSubtitleIssue: Boolean = true,
     ) : ContextMenu
 
     data class ForPerson(
@@ -96,6 +100,8 @@ data class ContextMenuActions(
     val onClickRemoveFromNextUp: (BaseItem) -> Unit = {},
     val onClickAddToQueue: (BaseItem) -> Unit = {},
     val onRemoveFromPlaylist: (Int, UUID) -> Unit = { _, _ -> },
+    val onReportSubtitleIssue: ((BaseItem) -> Unit)? = null,
+    val subtitleIssueReportService: com.github.damontecres.wholphin.services.SubtitleIssueReportService? = null,
 )
 
 data class PersonContextActions(
@@ -196,12 +202,23 @@ fun ContextMenu(
     val item = contextMenu.item
     val chosenStreams = contextMenu.chosenStreams
     val resources = LocalResources.current
+    val subtitlePresentation =
+        actions.subtitleIssueReportService?.let { service ->
+            val statuses by service.statuses.collectAsState()
+            val scopes by service.statusScopes.collectAsState()
+            val owner by service.statusSession.collectAsState()
+            val session by service.currentSession.collectAsState(initial = null)
+            LaunchedEffect(item.id, session) {
+                if (session != null && supportsSubtitleIssueReport(item)) service.status(item)
+            }
+            subtitleIssueActionPresentation(item.type, if (owner === session) scopes[item.id]?.let(statuses::get) else null)
+        }
     var chooseVersion by remember { mutableStateOf<DialogParams?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showPlayWithDialog by remember { mutableStateOf(false) }
 
     val dialogItems =
-        remember(resources, item, chosenStreams) {
+        remember(resources, item, chosenStreams, actions, subtitlePresentation) {
             buildContextMenuItems(
                 resources = resources,
                 item = item,
@@ -217,6 +234,7 @@ fun ContextMenu(
                     },
                 contextMenu = contextMenu,
                 actions = actions,
+                subtitlePresentation = subtitlePresentation,
                 onChooseVersion = {
                     chooseVersion =
                         chooseVersionParams(
@@ -338,6 +356,7 @@ private fun buildContextMenuItems(
     favorite: Boolean,
     canClearChosenStreams: Boolean,
     actions: ContextMenuActions,
+    subtitlePresentation: SubtitleIssueActionPresentation?,
     onChooseVersion: () -> Unit,
     onChooseTracks: (MediaStreamType) -> Unit,
     onShowOverview: () -> Unit,
@@ -619,6 +638,23 @@ private fun buildContextMenuItems(
                     onShowOverview.invoke()
                 },
             )
+        }
+        if (contextMenu.showReportSubtitleIssue && supportsSubtitleIssueReport(item)) {
+            actions.onReportSubtitleIssue?.let { report ->
+                add(
+                    DialogItem(
+                        text = subtitlePresentation?.label ?: R.string.report_subtitle_issue,
+                        iconStringRes = R.string.fa_closed_captioning,
+                        iconColor =
+                            subtitleIssueStatusColor(
+                                subtitlePresentation?.status ?: com.github.damontecres.wholphin.services.SubtitleIssueStatus.UNKNOWN,
+                            ),
+                        dismissOnClick = false,
+                    ) {
+                        report(item)
+                    },
+                )
+            }
         }
         if (contextMenu.showStreamChoices && canClearChosenStreams) {
             add(

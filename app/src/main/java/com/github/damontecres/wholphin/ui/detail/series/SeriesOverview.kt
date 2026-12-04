@@ -33,6 +33,7 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.rememberInt
 import com.github.damontecres.wholphin.util.DataLoadingState
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -103,6 +104,7 @@ fun SeriesOverview(
 
     var overviewDialog by remember { mutableStateOf<ItemDetailsDialogInfo?>(null) }
     var showContextMenu by remember { mutableStateOf<ContextMenu?>(null) }
+    var subtitleReportItem by remember { mutableStateOf<BaseItem?>(null) }
     var showPlaylistDialog by remember { mutableStateOf<UUID?>(null) }
     val playlistState by playlistViewModel.playlistState.collectAsState()
 
@@ -123,6 +125,11 @@ fun SeriesOverview(
                     showPlaylistDialog = itemId
                 },
                 onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
+                onReportSubtitleIssue = { item ->
+                    showContextMenu = null
+                    subtitleReportItem = item
+                },
+                subtitleIssueReportService = viewModel.subtitleIssueReportService,
                 onDeleteItem = viewModel::deleteItem,
                 onChooseVersion = { item, source ->
                     viewModel.savePlayVersion(
@@ -179,6 +186,10 @@ fun SeriesOverview(
         }
 
         is DataLoadingState.Success<BaseItem> -> {
+            episodeList?.getOrNull(position.episodeRowIndex)?.let { episode ->
+                com.github.damontecres.wholphin.ui.components
+                    .SubtitleIssueStatusObserver(episode, viewModel.subtitleIssueReportService)
+            }
             RequestOrRestoreFocus(
                 when (rowFocused) {
                     EPISODE_ROW -> episodeRowFocusRequester
@@ -202,6 +213,7 @@ fun SeriesOverview(
                 series = st.data,
                 seasons = seasons,
                 episodes = state.episodes,
+                subtitleIssueReportService = viewModel.subtitleIssueReportService,
                 chosenStreams = chosenStreams,
                 peopleInEpisode = state.peopleInEpisode.people,
                 seasonExtras = state.extras,
@@ -289,6 +301,7 @@ fun SeriesOverview(
                                 canDelete = viewModel.canDelete(ep, preferences.appPreferences),
                                 canRemoveContinueWatching = false,
                                 canRemoveNextUp = false,
+                                showReportSubtitleIssue = false,
                                 actions = contextActions,
                             )
                     }
@@ -337,6 +350,11 @@ fun SeriesOverview(
             onDismissRequest = { overviewDialog = null },
         )
     }
+    com.github.damontecres.wholphin.ui.components.SubtitleIssueReportHost(
+        item = subtitleReportItem,
+        service = viewModel.subtitleIssueReportService,
+        onDismiss = { subtitleReportItem = null },
+    )
     showPlaylistDialog?.let { itemId ->
         PlaylistDialog(
             title = stringResource(R.string.add_to_playlist),
