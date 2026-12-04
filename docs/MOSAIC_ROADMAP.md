@@ -109,6 +109,12 @@ Downloads, Discover, Watchlist, Collections, and Suggestions. See
 
 ### External integrations
 
+- Operator-accepted native Seerr subtitle issue reporting: Movie and Series
+  Details, regular Season-card long-press, and exact Episode/Special Episode
+  actions use the current user's Seerr session, status and idempotent-issue
+  capabilities. Exact issue state controls submission; aggregate Series/Season
+  state is presentation-only. Physical Special Episode and status-service
+  outage acceptance remain outstanding; Stable publication is separate.
 - Investigate optional Trakt, IMDb, and TMDB list integrations.
 - Define import versus live synchronization and keep core Jellyfin use independent.
 

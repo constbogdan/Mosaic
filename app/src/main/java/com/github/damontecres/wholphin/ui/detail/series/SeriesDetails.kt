@@ -128,6 +128,7 @@ fun SeriesDetails(
 
     var overviewDialog by remember { mutableStateOf<ItemDetailsDialogInfo?>(null) }
     var showContextMenu by remember { mutableStateOf<ContextMenu?>(null) }
+    var subtitleReportItem by remember { mutableStateOf<BaseItem?>(null) }
 
     var showWatchConfirmation by remember { mutableStateOf(false) }
     var showPlaylistDialog by remember { mutableStateOf<Optional<UUID>>(Optional.absent()) }
@@ -160,6 +161,11 @@ fun SeriesDetails(
                     showPlaylistDialog = Optional.present(itemId)
                 },
                 onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
+                onReportSubtitleIssue = { item ->
+                    showContextMenu = null
+                    subtitleReportItem = item
+                },
+                subtitleIssueReportService = viewModel.subtitleIssueReportService,
                 onDeleteItem = viewModel::deleteItem,
                 onChooseVersion = { item, source ->
                     viewModel.savePlayVersion(
@@ -208,10 +214,13 @@ fun SeriesDetails(
                 onPauseOrDispose {}
             }
             val series = st.data
+            com.github.damontecres.wholphin.ui.components
+                .SubtitleIssueStatusObserver(series, viewModel.subtitleIssueReportService)
             val played = series.data.userData?.played ?: false
             SeriesDetailsContent(
                 preferences = preferences,
                 series = series,
+                subtitleIssueReportService = viewModel.subtitleIssueReportService,
                 seasons = state.detailsSeasons,
                 trailers = state.trailers,
                 extras = state.extras,
@@ -352,6 +361,11 @@ fun SeriesDetails(
             onDismissRequest = { overviewDialog = null },
         )
     }
+    com.github.damontecres.wholphin.ui.components.SubtitleIssueReportHost(
+        item = subtitleReportItem,
+        service = viewModel.subtitleIssueReportService,
+        onDismiss = { subtitleReportItem = null },
+    )
     showPlaylistDialog.compose { itemId ->
         PlaylistDialog(
             title = stringResource(R.string.add_to_playlist),
@@ -384,6 +398,7 @@ private const val DISCOVER_ROW = SIMILAR_ROW + 1
 fun SeriesDetailsContent(
     preferences: UserPreferences,
     series: BaseItem,
+    subtitleIssueReportService: com.github.damontecres.wholphin.services.SubtitleIssueReportService? = null,
     seasons: List<SeriesDetailsSeason>,
     similar: List<BaseItem>,
     trailers: List<Trailer>,
@@ -531,6 +546,19 @@ fun SeriesDetailsContent(
                                             scope.launch(ExceptionHandler()) {
                                                 bringIntoViewRequester.bringIntoView()
                                             }
+                                        }
+                                    },
+                            )
+                        }
+                        subtitleIssueReportService?.let { service ->
+                            com.github.damontecres.wholphin.ui.components.SubtitleIssueReportAction(
+                                item = series,
+                                service = service,
+                                modifier =
+                                    Modifier.onFocusChanged {
+                                        if (it.isFocused) {
+                                            position = HEADER_ROW
+                                            scope.launch(ExceptionHandler()) { bringIntoViewRequester.bringIntoView() }
                                         }
                                     },
                             )

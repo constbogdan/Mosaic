@@ -124,6 +124,8 @@ fun EpisodeDetails(
 
         is DataLoadingState.Success<BaseItem> -> {
             val ep = st.data
+            com.github.damontecres.wholphin.ui.components
+                .SubtitleIssueStatusObserver(ep, viewModel.subtitleIssueReportService)
             LifecycleResumeEffect(ep) {
                 ep.data.seriesId?.let { seriesId ->
                     viewModel.maybePlayThemeSong(seriesId)
@@ -133,6 +135,7 @@ fun EpisodeDetails(
                 }
             }
             EpisodeDetailsContent(
+                subtitleIssueReportService = viewModel.subtitleIssueReportService,
                 preferences = preferences,
                 ep = ep,
                 chosenStreams = state.chosenStreams,
@@ -219,6 +222,7 @@ private const val HEADER_ROW = 0
 fun EpisodeDetailsContent(
     preferences: UserPreferences,
     ep: BaseItem,
+    subtitleIssueReportService: com.github.damontecres.wholphin.services.SubtitleIssueReportService? = null,
     chosenStreams: ChosenStreams?,
     playOnClick: (Duration) -> Unit,
     overviewOnClick: () -> Unit,
@@ -265,6 +269,16 @@ fun EpisodeDetailsContent(
                                 .padding(top = HeaderUtils.topPadding, bottom = 16.dp),
                     )
                     ExpandablePlayButtons(
+                        subtitleAction =
+                            subtitleIssueReportService?.let { service ->
+                                @Composable { actionModifier ->
+                                    com.github.damontecres.wholphin.ui.components.SubtitleIssueReportAction(
+                                        item = ep,
+                                        service = service,
+                                        modifier = actionModifier,
+                                    )
+                                }
+                            },
                         title = ep.title ?: "",
                         resumePosition = resumePosition,
                         watched = dto.userData?.played ?: false,

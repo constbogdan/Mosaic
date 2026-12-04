@@ -770,6 +770,10 @@ components:
     PublicSettings:
       type: object
       properties:
+        nativeSubtitleIssueIdempotency:
+          type: boolean
+        nativeSubtitleIssueStatus:
+          type: boolean
         initialized:
           type: boolean
           example: false
@@ -7894,7 +7898,10 @@ paths:
     post:
       summary: Create new issue
       description: |
-        Creates a new issue
+        Creates a new issue. idempotentSubtitle=true opts into the native
+        subtitle report contract: 201 {status: created}, or 200
+        {status: already-reported} for an existing open issue at the same scope.
+        Without the flag, ordinary issue creation returns 201 Issue.
       tags:
         - issue
       requestBody:
@@ -7908,15 +7915,117 @@ paths:
                   type: integer
                 message:
                   type: string
-                mediaid:
+                mediaId:
                   type: integer
+                problemSeason:
+                  type: integer
+                  minimum: 0
+                problemEpisode:
+                  type: integer
+                  minimum: 0
+                idempotentSubtitle:
+                  type: boolean
+                  default: false
       responses:
-        '201':
-          description: Succesfully created the issue
+        '200':
+          description: Existing open subtitle issue for the same scope (opt-in mode only)
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Issue'
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [already-reported]
+        '201':
+          description: Created issue (ordinary mode) or created subtitle report (opt-in mode)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/Issue'
+                  - type: object
+                    required: [status]
+                    properties:
+                      status:
+                        type: string
+                        enum: [created]
+
+  /issue/subtitle-status:
+    post:
+      summary: Read exact and aggregate subtitle issue status for up to 50 scopes
+      description: |
+        Requires an authenticated Seerr user with CREATE_ISSUES or MANAGE_ISSUES.
+        This read-only CSRF-protected POST returns status across all reporters,
+        without issue or reporter details. exactStatus is the only reporting
+        preflight signal; idempotent POST /issue remains the atomic authority.
+      tags:
+        - issue
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scopes]
+              additionalProperties: false
+              properties:
+                scopes:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    required: [mediaId, problemSeason, problemEpisode]
+                    additionalProperties: false
+                    properties:
+                      mediaId:
+                        type: integer
+                        minimum: 1
+                        maximum: 2147483647
+                      problemSeason:
+                        type: integer
+                        minimum: 0
+                        maximum: 2147483647
+                      problemEpisode:
+                        type: integer
+                        minimum: 0
+                        maximum: 2147483647
+      responses:
+        '200':
+          description: One privacy-safe status result per distinct requested scope
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [mediaId, problemSeason, problemEpisode, exactStatus, aggregateStatus]
+                      properties:
+                        mediaId:
+                          type: integer
+                        problemSeason:
+                          type: integer
+                        problemEpisode:
+                          type: integer
+                        exactStatus:
+                          type: string
+                          enum: [none, open, resolved]
+                        aggregateStatus:
+                          type: string
+                          enum: [none, open, resolved]
+        '400':
+          description: Invalid batch or scope
+        '403':
+          description: Missing session or required issue permission
+        '404':
+          description: Unknown Seerr Media ID
+        '429':
+          description: Status-read rate limit exceeded
 
   /issue/count:
     get:

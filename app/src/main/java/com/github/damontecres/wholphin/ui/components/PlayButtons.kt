@@ -91,6 +91,7 @@ fun ExpandablePlayButtons(
     modifier: Modifier = Modifier,
     additionalAction: (@Composable (Modifier) -> Unit)? = null,
     collectionAction: (@Composable (Modifier) -> Unit)? = null,
+    subtitleAction: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val resources = LocalResources.current
     val firstFocus = remember { FocusRequester() }
@@ -192,6 +193,11 @@ fun ExpandablePlayButtons(
         if (collectionAction != null) {
             item("collection_action") {
                 collectionAction(Modifier.onFocusChanged(buttonOnFocusChanged))
+            }
+        }
+        if (subtitleAction != null) {
+            item("subtitle_action") {
+                subtitleAction(Modifier.onFocusChanged(buttonOnFocusChanged))
             }
         }
         if (trailers != null) {
@@ -404,6 +410,7 @@ fun ExpandableFaButton(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     iconColor: Color = Color.Unspecified,
     enabled: Boolean = true,
+    singleLine: Boolean = false,
 ) {
     val isFocused = interactionSource.collectIsFocusedAsState().value
     Button(
@@ -437,6 +444,8 @@ fun ExpandableFaButton(
             Text(
                 text = stringResource(title),
                 style = MaterialTheme.typography.titleSmall,
+                maxLines = if (singleLine) 1 else Int.MAX_VALUE,
+                softWrap = !singleLine,
                 modifier = Modifier.padding(end = 4.dp),
             )
         }

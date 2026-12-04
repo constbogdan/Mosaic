@@ -100,6 +100,7 @@ internal fun MovieDetails(
 
     var overviewDialog by remember { mutableStateOf<ItemDetailsDialogInfo?>(null) }
     var showContextMenu by remember { mutableStateOf<ContextMenu?>(null) }
+    var subtitleReportItem by remember { mutableStateOf<BaseItem?>(null) }
     var showPlaylistDialog by remember { mutableStateOf<Optional<UUID>>(Optional.absent()) }
     val playlistState by playlistViewModel.playlistState.collectAsState()
 
@@ -117,6 +118,10 @@ internal fun MovieDetails(
                     showPlaylistDialog.makePresent(itemId)
                 },
                 onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
+                onReportSubtitleIssue = { item ->
+                    showContextMenu = null
+                    subtitleReportItem = item
+                },
                 onDeleteItem = viewModel::deleteItem,
                 onChooseVersion = { item, source ->
                     viewModel.savePlayVersion(
@@ -151,6 +156,8 @@ internal fun MovieDetails(
         is DataLoadingState.Success -> {
             val unknownStr = stringResource(R.string.unknown)
             val movie by rememberUpdatedState(s.data)
+            com.github.damontecres.wholphin.ui.components
+                .SubtitleIssueStatusObserver(movie, viewModel.subtitleIssueReportService)
             androidx.compose.runtime.LaunchedEffect(movie, destination) { collectionViewModel.showLocal(movie, destination) }
             val chosenStreams by rememberUpdatedState(state.chosenStreams)
             LifecycleResumeEffect(destination.itemId) {
@@ -162,6 +169,7 @@ internal fun MovieDetails(
             MovieDetailsContent(
                 preferences = preferences,
                 movie = movie,
+                subtitleIssueReportService = viewModel.subtitleIssueReportService,
                 state = state,
                 collectionState = collectionState,
                 onOpenCollection = { collectionState.link?.let(collectionViewModel::open) },
@@ -269,6 +277,11 @@ internal fun MovieDetails(
             onDismissRequest = { overviewDialog = null },
         )
     }
+    com.github.damontecres.wholphin.ui.components.SubtitleIssueReportHost(
+        item = subtitleReportItem,
+        service = viewModel.subtitleIssueReportService,
+        onDismiss = { subtitleReportItem = null },
+    )
     showPlaylistDialog.compose { itemId ->
         PlaylistDialog(
             title = stringResource(R.string.add_to_playlist),
@@ -301,6 +314,7 @@ private const val DISCOVER_ROW = SIMILAR_ROW + 1
 internal fun MovieDetailsContent(
     preferences: UserPreferences,
     movie: BaseItem,
+    subtitleIssueReportService: com.github.damontecres.wholphin.services.SubtitleIssueReportService? = null,
     state: MovieState,
     collectionState: CollectionMovieLinkState = CollectionMovieLinkState(),
     onOpenCollection: () -> Unit = {},
@@ -367,6 +381,16 @@ internal fun MovieDetailsContent(
                                 .padding(top = HeaderUtils.topPadding, bottom = 16.dp),
                     )
                     ExpandablePlayButtons(
+                        subtitleAction =
+                            subtitleIssueReportService?.let { service ->
+                                @Composable { actionModifier ->
+                                    com.github.damontecres.wholphin.ui.components.SubtitleIssueReportAction(
+                                        item = movie,
+                                        service = service,
+                                        modifier = actionModifier,
+                                    )
+                                }
+                            },
                         collectionAction =
                             if (collectionState.link != null || (collectionState.error && collectionState.retryable)) {
                                 @Composable { actionModifier ->

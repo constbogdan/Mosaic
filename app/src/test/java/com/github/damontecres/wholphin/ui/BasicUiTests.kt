@@ -75,6 +75,7 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.api.seerr.model.LibraryCollectionItem
 import com.github.damontecres.wholphin.api.seerr.model.LibraryCollectionsResponse
 import com.github.damontecres.wholphin.api.seerr.model.Season
+import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.CatalogMediaType
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.DiscoverRating
@@ -97,6 +98,10 @@ import com.github.damontecres.wholphin.services.ScreensaverService
 import com.github.damontecres.wholphin.services.ScreensaverState
 import com.github.damontecres.wholphin.services.SetupDestination
 import com.github.damontecres.wholphin.services.SetupNavigationManager
+import com.github.damontecres.wholphin.services.SubtitleIssueReportService
+import com.github.damontecres.wholphin.services.SubtitleIssueScope
+import com.github.damontecres.wholphin.services.SubtitleIssueStatus
+import com.github.damontecres.wholphin.services.SubtitleIssueStatusValue
 import com.github.damontecres.wholphin.services.WatchlistRepository
 import com.github.damontecres.wholphin.services.WatchlistSnapshot
 import com.github.damontecres.wholphin.test.TestActivity
@@ -122,6 +127,7 @@ import com.github.damontecres.wholphin.ui.collections.SeerrCollectionDetailsView
 import com.github.damontecres.wholphin.ui.components.BasicDialog
 import com.github.damontecres.wholphin.ui.components.ExpandablePlayButtons
 import com.github.damontecres.wholphin.ui.components.MinButtonSize
+import com.github.damontecres.wholphin.ui.components.SubtitleIssueStatusObserver
 import com.github.damontecres.wholphin.ui.components.rememberCustomPageFocusOwner
 import com.github.damontecres.wholphin.ui.detail.CardGrid
 import com.github.damontecres.wholphin.ui.detail.discover.ExpandableDiscoverButtons
@@ -132,6 +138,7 @@ import com.github.damontecres.wholphin.ui.detail.discover.RequestSeasons
 import com.github.damontecres.wholphin.ui.detail.discover.SeerrProfile
 import com.github.damontecres.wholphin.ui.detail.discover.SeerrRequestData
 import com.github.damontecres.wholphin.ui.detail.discover.originalLanguageName
+import com.github.damontecres.wholphin.ui.detail.series.FocusedEpisodeFooter
 import com.github.damontecres.wholphin.ui.discover.QuickMovieConfirmGate
 import com.github.damontecres.wholphin.ui.fresh.FreshPage
 import com.github.damontecres.wholphin.ui.fresh.FreshScreenState
@@ -174,6 +181,8 @@ import org.jellyfin.sdk.discovery.DiscoveryService
 import org.jellyfin.sdk.discovery.RecommendedServerInfo
 import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
 import org.jellyfin.sdk.model.UUID
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.PublicSystemInfo
 import org.junit.After
 import org.junit.Assert
@@ -188,6 +197,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlin.time.Duration
 
@@ -1616,6 +1626,121 @@ class BasicUiTests {
         Assert.assertEquals(listOf("play", "watched", "favorite", "more"), actions)
         Assert.assertTrue(focusEvents >= 5)
         coVerify(exactly = 0) { repository.setMembership(any(), any(), any()) }
+    }
+
+    @Test
+    fun selected_episode_footer_places_report_between_favorite_and_more_and_changes_identity() {
+        val first =
+            BaseItem(
+                BaseItemDto(
+                    id = java.util.UUID.randomUUID(),
+                    type = BaseItemKind.EPISODE,
+                    name = "Origins",
+                    seriesId = java.util.UUID.randomUUID(),
+                    parentIndexNumber = 1,
+                    indexNumber = 1,
+                ),
+            )
+        val second = first.copy(data = first.data.copy(id = java.util.UUID.randomUUID(), name = "Episode 2", indexNumber = 2))
+        val firstScope = SubtitleIssueScope(42, 1, 1)
+        val secondScope = SubtitleIssueScope(42, 1, 2)
+        val values =
+            MutableStateFlow(
+                mapOf(
+                    firstScope to SubtitleIssueStatusValue(SubtitleIssueStatus.OPEN, SubtitleIssueStatus.OPEN),
+                    secondScope to SubtitleIssueStatusValue(SubtitleIssueStatus.NONE, SubtitleIssueStatus.NONE),
+                ),
+            )
+        val scopes = MutableStateFlow(mapOf(first.id to firstScope, second.id to secondScope))
+        val service = mockk<SubtitleIssueReportService>(relaxed = true)
+        every { service.statuses } returns values
+        every { service.statusScopes } returns scopes
+        every { service.statusSession } returns MutableStateFlow(null)
+        every { service.currentSession } returns MutableStateFlow<com.github.damontecres.wholphin.services.CurrentSeerr?>(null)
+        var selected by mutableStateOf(first)
+        composeTestRule.setContent {
+            WholphinTheme {
+                FocusedEpisodeFooter(
+                    preferences = mockk(relaxed = true),
+                    ep = selected,
+                    subtitleIssueReportService = service,
+                    chosenStreams = null,
+                    playOnClick = {},
+                    moreOnClick = {},
+                    watchOnClick = {},
+                    favoriteOnClick = {},
+                    canDelete = false,
+                    onConfirmDelete = {},
+                    onChooseVersion = {},
+                )
+            }
+        }
+        composeTestRule.onAllNodes(hasClickAction())[0].requestFocus().performKeyInput {
+            repeat(3) { pressKey(Key.DirectionRight) }
+        }
+        composeTestRule.onNodeWithText("Subtitle issue reported").assertIsFocused()
+        composeTestRule.onNodeWithText("Subtitle issue reported").performKeyInput { pressKey(Key.DirectionRight) }
+        composeTestRule.onNodeWithText("More").assertIsFocused()
+        composeTestRule.runOnIdle { selected = second }
+        composeTestRule.onAllNodes(hasClickAction())[3].requestFocus()
+        composeTestRule.onNodeWithText("Report subtitle issue").assertIsFocused()
+    }
+
+    @Test
+    fun subtitle_status_observer_refreshes_on_genuine_details_reentry_without_ribbon_focus() {
+        val item = BaseItem(BaseItemDto(id = java.util.UUID.randomUUID(), type = BaseItemKind.MOVIE))
+        val service = mockk<SubtitleIssueReportService>(relaxed = true)
+        val session = MutableStateFlow<com.github.damontecres.wholphin.services.CurrentSeerr?>(mockk())
+        val reads = AtomicInteger()
+        every { service.currentSession } returns session
+        coEvery { service.status(item, fresh = true) } coAnswers {
+            reads.incrementAndGet()
+            null
+        }
+        var visible by mutableStateOf(true)
+        var unrelated by mutableStateOf(0)
+        composeTestRule.setContent {
+            if (visible) {
+                Text("Unrelated $unrelated")
+                SubtitleIssueStatusObserver(item, service)
+            }
+        }
+        composeTestRule.waitForIdle()
+        val initialReads = reads.get()
+        Assert.assertTrue(initialReads > 0)
+        composeTestRule.runOnIdle { unrelated++ }
+        composeTestRule.waitForIdle()
+        Assert.assertEquals(initialReads, reads.get())
+        composeTestRule.runOnIdle { visible = false }
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle { visible = true }
+        composeTestRule.waitForIdle()
+        Assert.assertTrue(reads.get() > initialReads)
+    }
+
+    @Test
+    fun subtitle_status_unavailable_does_not_take_focus_or_block_ordinary_actions() {
+        val item = BaseItem(BaseItemDto(id = java.util.UUID.randomUUID(), type = BaseItemKind.MOVIE))
+        val service = mockk<SubtitleIssueReportService>(relaxed = true)
+        val session = MutableStateFlow<com.github.damontecres.wholphin.services.CurrentSeerr?>(mockk())
+        val unavailable = SubtitleIssueStatusValue(SubtitleIssueStatus.UNKNOWN, SubtitleIssueStatus.UNKNOWN)
+        val actions = mutableListOf<String>()
+        every { service.currentSession } returns session
+        coEvery { service.status(item, fresh = true) } returns (SubtitleIssueScope(42, 0, 0) to unavailable)
+        composeTestRule.setContent {
+            WholphinTheme {
+                Column {
+                    SubtitleIssueStatusObserver(item, service)
+                    Button(onClick = { actions += "play" }) { Text("Play") }
+                    Button(onClick = { actions += "browse" }) { Text("Browse") }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Play").requestFocus().performClickEnter()
+        composeTestRule.onNodeWithText("Play").performKeyInput { pressKey(Key.DirectionDown) }
+        composeTestRule.onNodeWithText("Browse").assertIsFocused().performClickEnter()
+        Assert.assertEquals(listOf("play", "browse"), actions)
     }
 
     @Test

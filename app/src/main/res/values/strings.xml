@@ -1125,4 +1125,23 @@
     <string name="home_settings_source_web">User web client</string>
     <string name="managed_by_server">Managed by server</string>
     <string name="error">Error</string>
+    <string name="report_subtitle_issue">Report subtitle issue</string>
+    <string name="subtitle_reported_action">Subtitle issue reported</string>
+    <string name="subtitle_resolved_action">Issue resolved</string>
+    <string name="subtitle_issues_in_series">Subtitle issues in series</string>
+    <string name="subtitle_issues_in_season">Subtitle issues in season</string>
+    <string name="subtitle_issues_resolved">Subtitle issues resolved</string>
+    <string name="subtitle_report_created">Subtitle issue reported</string>
+    <string name="subtitle_report_duplicate">This subtitle issue was already reported</string>
+    <string name="subtitle_report_authentication">Sign in to Jellyfin and Seerr to report this issue</string>
+    <string name="subtitle_report_permission">Your linked account cannot report subtitle issues</string>
+    <string name="subtitle_report_unavailable">Subtitle reporting is unavailable on this server</string>
+    <string name="subtitle_report_invalid_item">This item cannot be reported</string>
+    <string name="subtitle_report_rate_limited">Too many reports. Try again later</string>
+    <string name="subtitle_report_network_error">Could not reach the subtitle reporting server</string>
+    <string name="subtitle_report_server_error">Subtitle report could not be saved</string>
+    <string name="subtitle_report_status_error">Could not check subtitle issue status. Try again</string>
+    <string name="subtitle_reason_missing">Missing</string>
+    <string name="subtitle_reason_out_of_sync">Out of sync</string>
+    <string name="subtitle_report_session_changed">Jellyfin and Seerr accounts do not match. Reconnect Seerr and try again</string>
 </resources>

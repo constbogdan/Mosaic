@@ -53,6 +53,7 @@ class EpisodeViewModel
         val itemPlaybackRepository: ItemPlaybackRepository,
         val streamChoiceService: StreamChoiceService,
         val serverReportService: ServerReportService,
+        val subtitleIssueReportService: com.github.damontecres.wholphin.services.SubtitleIssueReportService,
         private val themeSongPlayer: ThemeSongPlayer,
         private val favoriteWatchManager: FavoriteWatchManager,
         private val userPreferencesService: UserPreferencesService,

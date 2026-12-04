@@ -29,6 +29,9 @@ class SeerrApiClient(
                         .newBuilder()
                         .apply {
                             if (apiKey.isNotNullOrBlank()) header("X-Api-Key", apiKey)
+                            if (it.request().method !in setOf("GET", "HEAD", "OPTIONS")) {
+                                cookieJar.csrfToken(it.request().url)?.let { token -> header("X-XSRF-TOKEN", token) }
+                            }
                         }.build(),
                 )
             }.build()
@@ -47,6 +50,7 @@ class SeerrApiClient(
     val blacklistApi by create(::BlacklistApi)
     val collectionApi by create(::CollectionApi)
     val issueApi by create(::IssueApi)
+    internal val subtitleIssueSubmission by lazy { SubtitleIssueSubmission(baseUrl, client, issueApi) }
     val libraryApi by create(::LibraryApi)
     val mediaApi by create(::MediaApi)
     val moviesApi by create(::MoviesApi)
@@ -72,18 +76,28 @@ private class SeerrCookieJar : CookieJar {
         url: HttpUrl,
         cookies: List<Cookie>,
     ) {
-        cookies
-            .filter { it.name == "connect.sid" }
-            .groupBy { it.domain }
-            .forEach { (domain, cookies) ->
-                this.cookies[domain] = cookies
-            }
+        val retained =
+            this.cookies[url.host]
+                .orEmpty()
+                .filter { it.expiresAt > System.currentTimeMillis() }
+                .toMutableList()
+        cookies.filter { it.name in setOf("connect.sid", "_csrf", "XSRF-TOKEN") }.forEach { cookie ->
+            retained.removeAll { it.name == cookie.name && it.domain == cookie.domain && it.path == cookie.path }
+            if (cookie.expiresAt > System.currentTimeMillis()) retained.add(cookie)
+        }
+        this.cookies[url.host] = retained
     }
 
-    override fun loadForRequest(url: HttpUrl): List<Cookie> = this.cookies[url.host].orEmpty()
+    override fun loadForRequest(url: HttpUrl): List<Cookie> =
+        this.cookies[url.host].orEmpty().filter {
+            it.matches(url) &&
+                it.expiresAt > System.currentTimeMillis()
+        }
+
+    fun csrfToken(url: HttpUrl): String? = loadForRequest(url).firstOrNull { it.name == "XSRF-TOKEN" }?.value
 
     fun hasValidCredentials(baseUrl: String): Boolean =
         baseUrl.toHttpUrlOrNull()?.host?.let { domain ->
-            cookies[domain]?.any { it.expiresAt > System.currentTimeMillis() }
+            cookies[domain]?.any { it.name == "connect.sid" && it.expiresAt > System.currentTimeMillis() }
         } == true
 }

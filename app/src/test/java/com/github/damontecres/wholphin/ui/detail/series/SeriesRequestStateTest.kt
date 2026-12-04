@@ -116,6 +116,7 @@ class SeriesRequestStateTest {
                 extrasService = mockk(relaxed = true),
                 streamChoiceService = mockk(relaxed = true),
                 serverReportService = mockk(relaxed = true),
+                subtitleIssueReportService = mockk(relaxed = true),
                 userPreferencesService = mockk(relaxed = true),
                 backdropService = mockk(relaxed = true),
                 seerrService = seerr,

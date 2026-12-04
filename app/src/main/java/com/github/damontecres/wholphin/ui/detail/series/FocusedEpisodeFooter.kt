@@ -12,7 +12,9 @@ import androidx.compose.ui.focus.FocusState
 import com.github.damontecres.wholphin.data.ChosenStreams
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.preferences.UserPreferences
+import com.github.damontecres.wholphin.services.SubtitleIssueReportService
 import com.github.damontecres.wholphin.ui.components.ExpandablePlayButtons
+import com.github.damontecres.wholphin.ui.components.SubtitleIssueReportAction
 import com.github.damontecres.wholphin.ui.data.ChooseVersionParams
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.extensions.ticks
@@ -22,6 +24,7 @@ import kotlin.time.Duration
 fun FocusedEpisodeFooter(
     preferences: UserPreferences,
     ep: BaseItem,
+    subtitleIssueReportService: SubtitleIssueReportService,
     chosenStreams: ChosenStreams?,
     playOnClick: (Duration) -> Unit,
     moreOnClick: () -> Unit,
@@ -42,6 +45,13 @@ fun FocusedEpisodeFooter(
         modifier = modifier,
     ) {
         ExpandablePlayButtons(
+            subtitleAction = { actionModifier ->
+                SubtitleIssueReportAction(
+                    item = ep,
+                    service = subtitleIssueReportService,
+                    modifier = actionModifier,
+                )
+            },
             title = ep.title ?: "",
             resumePosition = resumePosition,
             watched = dto.userData?.played ?: false,
