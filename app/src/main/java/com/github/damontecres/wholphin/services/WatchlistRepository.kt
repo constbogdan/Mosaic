@@ -32,7 +32,7 @@ internal interface WatchlistBackend {
         filters: WatchlistFilters = WatchlistFilters(),
     ): WatchlistPage = page(category, page, filters)
 
-    suspend fun membership(keys: Set<MediaKey.Catalog>): Map<MediaKey.Catalog, Boolean>
+    suspend fun membership(keys: Set<MediaKey.Catalog>): Map<MediaKey.Catalog, WatchlistMembership>
 
     suspend fun add(
         key: MediaKey.Catalog,
@@ -123,7 +123,7 @@ class WatchlistRepository internal constructor(
             val result = captured.backend.page(category, page, filters)
             require(result.page == page && result.totalPages >= page && result.totalResults >= 0)
             // This endpoint distinguishes the Phase 1 capability from an older/Plex list.
-            var verifiedMembership: Map<MediaKey.Catalog, Boolean>? = null
+            var verifiedMembership: Map<MediaKey.Catalog, WatchlistMembership>? = null
             if (capability !== captured) {
                 val probe =
                     result.entries
@@ -140,8 +140,7 @@ class WatchlistRepository internal constructor(
                 pages[Triple(category, filters, page)] = result
                 while (pages.size > 8) pages.remove(pages.keys.first())
                 result.entries.filterNot { it.key in _state.value.busy }.forEach {
-                    val member = verifiedMembership?.get(it.key) != false
-                    publish(it.key, if (member) WatchlistMembership.MEMBER else WatchlistMembership.NOT_MEMBER)
+                    publish(it.key, verifiedMembership?.get(it.key) ?: WatchlistMembership.MEMBER)
                 }
             }
             result
@@ -215,7 +214,7 @@ class WatchlistRepository internal constructor(
                 if (!valid(captured)) throw CancellationException("Watchlist session changed")
                 result.forEach { (key, member) ->
                     if (key !in _state.value.busy && fence == _state.value.revision) {
-                        publish(key, if (member) WatchlistMembership.MEMBER else WatchlistMembership.NOT_MEMBER)
+                        publish(key, member)
                     }
                 }
             }
@@ -248,9 +247,9 @@ class WatchlistRepository internal constructor(
                 require(response.keys == setOf(key))
                 synchronized(lock) {
                     if (!valid(captured)) throw CancellationException("Watchlist session changed")
-                    publish(key, if (response.getValue(key)) WatchlistMembership.MEMBER else WatchlistMembership.NOT_MEMBER)
+                    publish(key, response.getValue(key))
                 }
-                return response.getValue(key) == member
+                return response.getValue(key) == if (member) WatchlistMembership.MEMBER else WatchlistMembership.NOT_MEMBER
             }
             synchronized(lock) {
                 if (!valid(captured)) throw CancellationException("Watchlist session changed")

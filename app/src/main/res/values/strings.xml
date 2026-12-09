@@ -89,6 +89,8 @@
     <string name="file_size">Size</string>
     <string name="forced_track">Forced</string>
     <string name="genres">Genres</string>
+    <string name="watchlist_genres_unavailable">Could not load genres. Try again.</string>
+    <string name="watchlist_genre_id">Genre %1$d</string>
     <string name="go_to_series">Go to series</string>
     <string name="go_to">Go To</string>
     <string name="hide_controller_timeout">Hide playback controls</string>
@@ -168,6 +170,11 @@
     <string name="voice_error_timeout">Voice recognition timed out</string>
     <string name="retry">Retry</string>
     <string name="watchlist">Watchlist</string>
+    <string name="watchlist_v2">Watchlist V2</string>
+    <string name="watchlist_sort_added_desc">Recently added</string>
+    <string name="watchlist_sort_added_asc">Oldest added</string>
+    <string name="watchlist_sort_title_asc">Title A–Z</string>
+    <string name="watchlist_sort_title_desc">Title Z–A</string>
     <string name="fresh">Fresh</string>
     <string name="fresh_all">All</string>
     <string name="fresh_movies">Movies</string>

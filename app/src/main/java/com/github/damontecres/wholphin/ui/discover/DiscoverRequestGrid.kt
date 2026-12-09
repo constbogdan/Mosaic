@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -16,8 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.datastore.core.DataStore
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,17 +30,19 @@ import com.github.damontecres.wholphin.data.filter.FilterValueOption
 import com.github.damontecres.wholphin.data.filter.discoverMovieFilters
 import com.github.damontecres.wholphin.data.filter.discoverTvFilters
 import com.github.damontecres.wholphin.data.model.DiscoverItem
+import com.github.damontecres.wholphin.preferences.AppPreferences
+import com.github.damontecres.wholphin.services.BackdropService
 import com.github.damontecres.wholphin.services.FilterOptionCache
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.SeerrApi
+import com.github.damontecres.wholphin.services.SeerrServerRepository
 import com.github.damontecres.wholphin.services.SeerrService
-import com.github.damontecres.wholphin.ui.cards.DiscoverItemCard
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.components.LoadingPage
-import com.github.damontecres.wholphin.ui.detail.CardGrid
+import com.github.damontecres.wholphin.ui.components.ViewOptions
+import com.github.damontecres.wholphin.ui.components.ViewOptionsDialog
 import com.github.damontecres.wholphin.ui.launchDefault
 import com.github.damontecres.wholphin.ui.nav.Destination
-import com.github.damontecres.wholphin.ui.tryRequestFocus
 import com.github.damontecres.wholphin.util.DataLoadingState
 import com.github.damontecres.wholphin.util.DiscoverMovieRequestHandler
 import com.github.damontecres.wholphin.util.DiscoverRequestPager
@@ -57,7 +60,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import timber.log.Timber
 
 @HiltViewModel(assistedFactory = DiscoverRequestViewModel.Factory::class)
@@ -69,6 +76,9 @@ class DiscoverRequestViewModel
         val navigationManager: NavigationManager,
         private val api: SeerrApi,
         private val filterOptionCache: FilterOptionCache,
+        private val preferences: DataStore<AppPreferences>,
+        private val seerrRepository: SeerrServerRepository,
+        private val backdropService: BackdropService,
         @Assisted val type: DiscoverRequestType,
         @Assisted startIndex: Int,
         @Assisted initialFilter: DiscoverFilter,
@@ -84,6 +94,38 @@ class DiscoverRequestViewModel
 
         private val _state = MutableStateFlow(DiscoverRequestState())
         val state: StateFlow<DiscoverRequestState> = _state
+
+        init {
+            if (type == DiscoverRequestType.DISCOVER_MOVIES || type == DiscoverRequestType.DISCOVER_TV) {
+                viewModelScope.launch {
+                    combine(seerrRepository.current, preferences.data) { current, saved ->
+                        val owner = current?.let { "${it.server.url}:${it.config.id}:${type.name}" }
+                        owner to discoverViewOptions(owner?.let(saved.discoverViewOptionsMap::get))
+                    }.collect { (owner, options) ->
+                        _state.update { it.copy(viewOptionsOwner = owner, viewOptions = options) }
+                    }
+                }
+            }
+        }
+
+        fun saveViewOptions(value: ViewOptions) {
+            val owner = state.value.viewOptionsOwner ?: return
+            val options = discoverViewOptions(Json.encodeToString(value))
+            _state.update { it.copy(viewOptions = options) }
+            viewModelScope.launch {
+                preferences.updateData { current ->
+                    current.toBuilder().putDiscoverViewOptions(owner, Json.encodeToString(options)).build()
+                }
+            }
+        }
+
+        suspend fun updateBackdrop(item: DiscoverItem?) {
+            if (item?.backDropUrl.isNullOrBlank()) {
+                backdropService.clearBackdrop()
+            } else {
+                backdropService.submit("discover_${item.type}_${item.id}", item.backDropUrl)
+            }
+        }
 
         init {
             viewModelScope.launchDefault {
@@ -237,12 +279,36 @@ data class DiscoverRequestState(
     val filterOptions: List<DiscoverFilterBy<*>> = emptyList(),
     val filter: DiscoverFilter = DiscoverFilter(),
     val sortAndDirection: DiscoverSortAndDirection = DiscoverSortAndDirection(),
+    val viewOptionsOwner: String? = null,
+    val viewOptions: ViewOptions = ViewOptions(),
 )
+
+internal fun discoverViewOptions(value: String?): ViewOptions =
+    runCatching { value?.let { Json.decodeFromString<ViewOptions>(it) } }.getOrNull()?.let {
+        ViewOptions(
+            columns = it.columns.coerceIn(1, 12),
+            spacing = it.spacing.coerceIn(0, 32),
+            showTitles = it.showTitles,
+            showBackdrop = it.showBackdrop,
+            showDetails = it.showDetails,
+        )
+    } ?: ViewOptions()
+
+private val discoverDisplayOptions =
+    listOf(
+        ViewOptions.ViewOptionsColumns,
+        ViewOptions.ViewOptionsSpacing,
+        ViewOptions.ViewOptionsShowTitles,
+        ViewOptions.ViewOptionsBackdrop,
+        ViewOptions.ViewOptionsDetailHeader,
+        ViewOptions.ViewOptionsReset,
+    )
 
 @Composable
 fun DiscoverRequestGrid(
     destination: Destination.DiscoverMoreResult,
     showTitle: Boolean,
+    showLogos: Boolean = false,
     positionCallback: (columns: Int, position: Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModelKey: String? = null,
@@ -262,6 +328,14 @@ fun DiscoverRequestGrid(
     val state by viewModel.state.collectAsState()
 
     var showHeader by rememberSaveable { mutableStateOf(state.startIndex < 6) }
+    var showViewOptions by remember { mutableStateOf(false) }
+    var focusedIndex by remember(state.loading) { mutableIntStateOf(state.startIndex) }
+    val focusedItem = (state.loading as? DataLoadingState.Success)?.data?.getOrNull(focusedIndex)
+    LaunchedEffect(focusedItem?.type, focusedItem?.id, focusedItem?.backDropUrl, state.viewOptions.showBackdrop, state.viewOptionsOwner) {
+        if (destination.type == DiscoverRequestType.DISCOVER_MOVIES || destination.type == DiscoverRequestType.DISCOVER_TV) {
+            viewModel.updateBackdrop(focusedItem.takeIf { state.viewOptions.showBackdrop && state.viewOptionsOwner != null })
+        }
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier,
@@ -276,57 +350,43 @@ fun DiscoverRequestGrid(
             onSortChange = viewModel::onSortChange,
             sortOptions = state.sortOptions,
             getPossibleFilterValues = viewModel::getPossibleFilterValues,
-            onClickShowViewOptions = {},
+            onClickShowViewOptions = { showViewOptions = true },
+            showViewOptionsButton = state.viewOptionsOwner != null,
             currentFilter = state.filter,
             filterOptions = state.filterOptions,
             onFilterChange = viewModel::onFilterChange,
             modifier = Modifier.fillMaxWidth(),
         )
-        when (val s = state.loading) {
-            DataLoadingState.Pending,
-            DataLoadingState.Loading,
-            -> {
-                LoadingPage(Modifier)
-            }
-
-            is DataLoadingState.Error -> {
-                ErrorMessage(s, Modifier)
-            }
-
-            is DataLoadingState.Success<List<DiscoverItem?>> -> {
-                val gridFocusRequester = remember { FocusRequester() }
-                LaunchedEffect(Unit) { gridFocusRequester.tryRequestFocus() }
-                CardGrid(
-                    initialPosition = state.startIndex,
-                    pager = s.data,
-                    onClickItem = { index, item ->
-                        viewModel.navigationManager.navigateToSeerrItem(item)
-                    },
-                    onLongClickItem = { _, item ->
-                        quickMovieRequest.open(item, onOpenDetails = { viewModel.navigationManager.navigateToSeerrItem(item) })
-                    },
-                    onClickPlay = { _, _ -> },
-                    letterPosition = { 0 },
-                    gridFocusRequester = gridFocusRequester,
-                    showJumpButtons = false,
-                    showLetterButtons = false,
-                    cardContent = { (item, index, onClick, onLongClick, widthPx, mod) ->
-                        DiscoverItemCard(
-                            item = item,
-                            onClick = onClick,
-                            onLongClick = onLongClick,
-                            modifier = mod,
-                            width = Dp.Unspecified,
-                        )
-                    },
-                    columns = 6,
-                    positionCallback = { columns, index ->
-                        showHeader = index < columns
-                        positionCallback.invoke(columns, index)
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
+        val gridFocusRequester = remember { FocusRequester() }
+        DiscoverPosterGrid(
+            state = state.loading,
+            initialPosition = state.startIndex,
+            itemForCard = { it },
+            onClickItem = { _, item -> viewModel.navigationManager.navigateToSeerrItem(item) },
+            onLongClickItem = { _, item ->
+                quickMovieRequest.open(item, onOpenDetails = { viewModel.navigationManager.navigateToSeerrItem(item) })
+            },
+            gridFocusRequester = gridFocusRequester,
+            positionCallback = { columns, index ->
+                focusedIndex = index
+                showHeader = index < columns
+                positionCallback.invoke(columns, index)
+            },
+            modifier = Modifier.fillMaxSize(),
+            columns = state.viewOptions.columns,
+            spacing = state.viewOptions.spacing.dp,
+            showTitles = state.viewOptions.showTitles,
+            showDetails = state.viewOptions.showDetails,
+            showLogos = showLogos,
+        )
+    }
+    if (showViewOptions) {
+        ViewOptionsDialog(
+            viewOptions = state.viewOptions,
+            defaultViewOptions = ViewOptions(),
+            optionsOverride = discoverDisplayOptions,
+            onViewOptionsChange = viewModel::saveViewOptions,
+            onDismissRequest = { showViewOptions = false },
+        )
     }
 }

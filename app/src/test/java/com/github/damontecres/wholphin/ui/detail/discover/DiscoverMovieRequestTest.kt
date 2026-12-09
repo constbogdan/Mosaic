@@ -10,6 +10,7 @@ import com.github.damontecres.wholphin.api.seerr.infrastructure.Serializer
 import com.github.damontecres.wholphin.api.seerr.model.MediaInfo
 import com.github.damontecres.wholphin.api.seerr.model.MediaRequest
 import com.github.damontecres.wholphin.api.seerr.model.MovieDetails
+import com.github.damontecres.wholphin.api.seerr.model.MovieDetailsCollection
 import com.github.damontecres.wholphin.api.seerr.model.RequestPostRequest
 import com.github.damontecres.wholphin.api.seerr.model.RequestUser
 import com.github.damontecres.wholphin.api.seerr.requestSession
@@ -62,6 +63,16 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiscoverMovieRequestTest {
+    @Test fun quickRequestCollectionCueRequiresValidExistingMovieCollection() {
+        assertNull(quickRequestCollectionName(null))
+        assertNull(quickRequestCollectionName(MovieDetails(collection = MovieDetailsCollection(name = "Collection"))))
+        assertNull(quickRequestCollectionName(MovieDetails(collection = MovieDetailsCollection(id = 12, name = "  "))))
+        assertEquals(
+            "Example Collection",
+            quickRequestCollectionName(MovieDetails(collection = MovieDetailsCollection(id = 12, name = " Example Collection "))),
+        )
+    }
+
     @Test fun synopsisAutoScrollWaitsMovesBothWaysAndRepeatsAtEighteenDpPerSecond() =
         runTest {
             val movements = mutableListOf<Triple<Long, Int, Int>>()

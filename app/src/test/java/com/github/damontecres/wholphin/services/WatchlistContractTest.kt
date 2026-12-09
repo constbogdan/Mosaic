@@ -1,6 +1,8 @@
 package com.github.damontecres.wholphin.services
 
 import com.github.damontecres.wholphin.api.seerr.SeerrApiClient
+import com.github.damontecres.wholphin.api.seerr.infrastructure.Serializer
+import com.github.damontecres.wholphin.api.seerr.model.MediaMembershipResponse
 import com.github.damontecres.wholphin.api.seerr.model.PublicSettings
 import com.github.damontecres.wholphin.api.seerr.model.User
 import com.github.damontecres.wholphin.data.CurrentUser
@@ -9,12 +11,15 @@ import com.github.damontecres.wholphin.data.model.JellyfinServer
 import com.github.damontecres.wholphin.data.model.JellyfinUser
 import com.github.damontecres.wholphin.data.model.MediaKey
 import com.github.damontecres.wholphin.data.model.SeerrAuthMethod
+import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrServer
 import com.github.damontecres.wholphin.data.model.SeerrUser
 import com.github.damontecres.wholphin.data.model.WatchlistCategory
 import com.github.damontecres.wholphin.data.model.WatchlistFilter
 import com.github.damontecres.wholphin.data.model.WatchlistFilters
+import com.github.damontecres.wholphin.data.model.WatchlistMembership
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.decodeFromString
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -31,6 +36,18 @@ import org.junit.Test
 import java.util.UUID
 
 class WatchlistContractTest {
+    @Test fun generatedMediaMembershipResponseSupportsSelectedDimensions() {
+        val result =
+            Serializer.kotlinxSerializationJson.decodeFromString<MediaMembershipResponse>(
+                """{"results":[{"mediaType":"movie","tmdbId":42,"membership":{"watchlist":"member","fresh":"unknown","leavingSoon":"absent","collections":{"state":"member","collectionIds":[7]}}}]}""",
+            )
+        val membership = result.results.single().membership
+        assertEquals("member", membership.watchlist?.value)
+        assertEquals("unknown", membership.fresh?.value)
+        assertEquals("absent", membership.leavingSoon?.value)
+        assertEquals(listOf(7), membership.collections?.collectionIds)
+    }
+
     private val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
     private val local = CurrentUser(JellyfinServer(id, null, "http://jellyfin.invalid", null), JellyfinUser(1, id, "viewer", id, null))
     private val current =
@@ -103,7 +120,7 @@ class WatchlistContractTest {
                 )
                 assertNull(page.entries.single().genreIds)
             }
-            assertEquals(listOf("all", "movies", "series", "animation"), requests.map { it.url.queryParameter("category") })
+            assertEquals(listOf("all", "movies", "series", "animation", "documentary"), requests.map { it.url.queryParameter("category") })
             requests.forEach { request ->
                 assertEquals("/api/v1/discover/watchlist", request.url.encodedPath)
                 mapOf(
@@ -172,7 +189,7 @@ class WatchlistContractTest {
                     }
                 }
             }
-            assertEquals(36, requests.size)
+            assertEquals(45, requests.size)
             assertTrue(requests.all { it.url.encodedPath == "/api/v1/discover/watchlist" && it.url.queryParameter("page") == "2" })
         }
 
@@ -199,6 +216,41 @@ class WatchlistContractTest {
                     .item.backDropUrl,
             )
             assertNotEquals(page.entries.first().key, page.entries.last().key)
+        }
+
+    @Test fun optionalWatchlistMediaStatusUsesExistingPayloadOnly() =
+        runTest {
+            var requests = 0
+            val page =
+                backend {
+                    requests++
+                    200 to """{"page":1,"totalPages":1,"totalResults":9,"source":"local","results":[
+                    {"tmdbId":1,"mediaType":"movie","title":"Pending","createdAt":"2026-11-10T00:00:00Z","media":{"status":2}},
+                    {"tmdbId":2,"mediaType":"movie","title":"Processing","createdAt":"2026-11-10T00:00:00Z","media":{"status":3}},
+                    {"tmdbId":3,"mediaType":"movie","title":"Partial","createdAt":"2026-11-10T00:00:00Z","media":{"status":4}},
+                    {"tmdbId":4,"mediaType":"movie","title":"Available","createdAt":"2026-11-10T00:00:00Z","media":{"status":5}},
+                    {"tmdbId":5,"mediaType":"movie","title":"Blocked","createdAt":"2026-11-10T00:00:00Z","media":{"status":6}},
+                    {"tmdbId":6,"mediaType":"movie","title":"Deleted","createdAt":"2026-11-10T00:00:00Z","media":{"status":7}},
+                    {"tmdbId":7,"mediaType":"movie","title":"Unlinked","createdAt":"2026-11-10T00:00:00Z","media":null},
+                    {"tmdbId":8,"mediaType":"tv","title":"Unknown","createdAt":"2026-11-10T00:00:00Z","media":{"status":99}},
+                    {"tmdbId":9,"mediaType":"movie","title":"No media field","createdAt":"2026-11-10T00:00:00Z"}
+                ]}"""
+                }.page(WatchlistCategory.ALL, 1)
+            assertEquals(1, requests)
+            assertEquals(
+                listOf(
+                    SeerrAvailability.PENDING,
+                    SeerrAvailability.PROCESSING,
+                    SeerrAvailability.PARTIALLY_AVAILABLE,
+                    SeerrAvailability.AVAILABLE,
+                    SeerrAvailability.BLOCKLISTED,
+                    SeerrAvailability.DELETED,
+                    SeerrAvailability.UNKNOWN,
+                    SeerrAvailability.UNKNOWN,
+                    SeerrAvailability.UNKNOWN,
+                ),
+                page.entries.map { it.item.availability },
+            )
         }
 
     @Test fun missingMalformedAndWrongMediaDatesNeverPreventWatchlistLoading() =
@@ -246,12 +298,27 @@ class WatchlistContractTest {
             val backend =
                 backend { request ->
                     assertEquals("movie:7,tv:7", request.url.queryParameter("items"))
+                    assertEquals("/api/v1/media/membership", request.url.encodedPath)
+                    assertEquals("watchlist", request.url.queryParameter("types"))
                     assertNull(request.url.queryParameter("owner"))
                     200 to
-                        """{"results":[{"tmdbId":7,"mediaType":"movie","onWatchlist":true},
-                            {"tmdbId":7,"mediaType":"tv","onWatchlist":false}]}"""
+                        """{"results":[{"tmdbId":7,"mediaType":"movie","membership":{"watchlist":"member"}},
+                            {"tmdbId":7,"mediaType":"tv","membership":{"watchlist":"absent"}}]}"""
                 }
-            assertEquals(listOf(true, false), backend.membership(keys).values.toList())
+            assertEquals(listOf(WatchlistMembership.MEMBER, WatchlistMembership.NOT_MEMBER), backend.membership(keys).values.toList())
+            assertEquals(
+                WatchlistMembership.UNKNOWN,
+                backend { 200 to """{"results":[{"tmdbId":7,"mediaType":"movie","membership":{"watchlist":"unknown"}}]}""" }
+                    .membership(setOf(keys.first()))
+                    .values
+                    .single(),
+            )
+            assertTrue(
+                runCatching {
+                    backend { 200 to """{"results":[{"tmdbId":7,"mediaType":"movie","membership":{}}]}""" }
+                        .membership(setOf(keys.first()))
+                }.isFailure,
+            )
             assertTrue(runCatching { backend { 200 to """{"results":[]}""" }.membership(keys) }.isFailure)
             assertTrue(runCatching { backend { 404 to "{}" }.membership(keys) }.exceptionOrNull() is WatchlistUnavailable)
         }

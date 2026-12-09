@@ -153,6 +153,11 @@ class NavDrawerViewModel
                     navigationManager.navigateToFromDrawer(Destination.Watchlist)
                 }
 
+                NavDrawerItem.WatchlistV2 -> {
+                    setIndex(index)
+                    navigationManager.navigateToFromDrawer(Destination.WatchlistV2)
+                }
+
                 NavDrawerItem.Fresh -> {
                     setIndex(index)
                     navigationManager.navigateToFromDrawer(Destination.Fresh)
@@ -200,6 +205,7 @@ class NavDrawerViewModel
                             is NavDrawerItem.Favorites -> Destination.Favorites
                             is NavDrawerItem.Discover -> Destination.Discover
                             is NavDrawerItem.Watchlist -> Destination.Watchlist
+                            is NavDrawerItem.WatchlistV2 -> Destination.WatchlistV2
                             is NavDrawerItem.Fresh -> Destination.Fresh
                             is NavDrawerItem.LeavingSoon -> Destination.LeavingSoon
                             is NavDrawerItem.Collections -> Destination.Collections
@@ -284,6 +290,12 @@ sealed interface NavDrawerItem {
         override val id: String = "a_watchlist"
 
         override fun name(context: Context): String = context.getString(R.string.watchlist)
+    }
+
+    object WatchlistV2 : NavDrawerItem {
+        override val id: String = "a_watchlist_v2_debug"
+
+        override fun name(context: Context): String = context.getString(R.string.watchlist_v2)
     }
 
     object Fresh : NavDrawerItem {
@@ -797,6 +809,10 @@ fun NavigationDrawerScope.NavItem(
                 }
 
                 NavDrawerItem.Watchlist -> {
+                    R.string.fa_bookmark
+                }
+
+                NavDrawerItem.WatchlistV2 -> {
                     R.string.fa_bookmark
                 }
 

@@ -3,14 +3,18 @@ package com.github.damontecres.wholphin.ui.watchlist
 import androidx.datastore.core.DataStore
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.damontecres.wholphin.data.filter.FilterValueOption
+import com.github.damontecres.wholphin.data.model.CatalogMediaType
 import com.github.damontecres.wholphin.data.model.MediaKey
 import com.github.damontecres.wholphin.data.model.WatchlistCategory
 import com.github.damontecres.wholphin.data.model.WatchlistEntry
 import com.github.damontecres.wholphin.data.model.WatchlistFilter
 import com.github.damontecres.wholphin.data.model.WatchlistFilters
+import com.github.damontecres.wholphin.data.model.WatchlistSort
 import com.github.damontecres.wholphin.data.model.watchlistFocusAfterRemoval
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.services.BackdropService
+import com.github.damontecres.wholphin.services.FilterOptionCache
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.WatchlistRepository
 import com.github.damontecres.wholphin.ui.components.ViewOptions
@@ -59,6 +63,7 @@ data class WatchlistScreenState(
     val page: Int = 0,
     val totalPages: Int = 1,
     val totalResults: Int = 0,
+    val categoryContractKnown: Boolean = false,
     val loading: Boolean = false,
     val error: String? = null,
     val failedPage: Int? = null,
@@ -69,6 +74,7 @@ data class WatchlistScreenState(
     val restoreRandomFocus: Boolean = false,
     val failedRandomIndex: Int? = null,
     val viewOptions: ViewOptions = ViewOptions(),
+    val v2ViewOptions: ViewOptions = ViewOptions(),
 )
 
 internal fun watchlistViewOptions(value: String?): ViewOptions =
@@ -84,6 +90,11 @@ internal fun watchlistViewOptions(value: String?): ViewOptions =
         }
         ?: ViewOptions()
 
+internal fun watchlistV2ViewOptions(value: String?): ViewOptions =
+    watchlistViewOptions(value).copy(
+        showDetails = runCatching { value?.let { Json.decodeFromString<ViewOptions>(it) }?.showDetails }.getOrNull() == true,
+    )
+
 @HiltViewModel
 class WatchlistViewModel
     @Inject
@@ -92,6 +103,7 @@ class WatchlistViewModel
         private val navigation: NavigationManager,
         private val preferences: DataStore<AppPreferences>,
         private val backdropService: BackdropService,
+        private val filterOptionCache: FilterOptionCache,
     ) : ViewModel() {
         val state = MutableStateFlow(WatchlistScreenState())
         private var load: Job? = null
@@ -99,6 +111,9 @@ class WatchlistViewModel
         private var lastRefresh = 0L
         private var columns: Int? = null
         private var viewportRows: Int? = null
+
+        // Destination-scoped ViewModel mode must not change while child Details is on top.
+        private val isV2Destination = navigation.backStack.lastOrNull() == Destination.WatchlistV2
 
         suspend fun updateBackdrop(entry: WatchlistEntry?) {
             val url = entry?.item?.backDropUrl
@@ -140,10 +155,12 @@ class WatchlistViewModel
                                 state.value =
                                     WatchlistScreenState(
                                         owner = owner,
-                                        filters = WatchlistFilters.decode(saved.watchlistFiltersMap[owner]),
+                                        filters = visibleFilters(WatchlistFilters.decode(saved.watchlistFiltersMap[owner])),
                                         viewOptions = watchlistViewOptions(saved.watchlistViewOptionsMap[owner]),
+                                        v2ViewOptions = watchlistV2ViewOptions(saved.watchlistV2ViewOptionsMap[owner]),
                                     )
-                                columns = state.value.viewOptions.columns
+                                columns =
+                                    if (isV2Destination) state.value.v2ViewOptions.columns else state.value.viewOptions.columns
                             }
                             refresh(force = true, eagerInitialFill = ownerChanged)
                         }
@@ -160,7 +177,26 @@ class WatchlistViewModel
                     owner = state.value.owner,
                     category = category,
                     filters = state.value.filters,
+                    categoryContractKnown = state.value.categoryContractKnown,
                     viewOptions = state.value.viewOptions,
+                    v2ViewOptions = state.value.v2ViewOptions,
+                )
+            refresh(force = true, eagerInitialFill = true)
+        }
+
+        fun sort(sort: WatchlistSort) {
+            val current = state.value
+            if (current.owner == null || sort == current.filters.sort) return
+            load?.cancel()
+            generation++
+            state.value =
+                WatchlistScreenState(
+                    owner = current.owner,
+                    category = current.category,
+                    filters = current.filters.copy(sort = sort),
+                    categoryContractKnown = current.categoryContractKnown,
+                    viewOptions = current.viewOptions,
+                    v2ViewOptions = current.v2ViewOptions,
                 )
             refresh(force = true, eagerInitialFill = true)
         }
@@ -168,6 +204,12 @@ class WatchlistViewModel
         fun owned(value: WatchlistFilter) = updateFilters { it.copy(owned = value) }
 
         fun watched(value: WatchlistFilter) = updateFilters { it.copy(watched = value) }
+
+        fun genres(ids: List<Int>?) =
+            updateFilters { it.copy(genreIds = ids?.distinct()?.sorted()?.takeIf { values -> values.isNotEmpty() }) }
+
+        suspend fun genreOptions(mediaType: CatalogMediaType?): List<FilterValueOption> =
+            filterOptionCache.getWatchlistGenreValues(mediaType)
 
         private fun updateFilters(change: (WatchlistFilters) -> WatchlistFilters) {
             val owner = state.value.owner ?: return
@@ -180,7 +222,10 @@ class WatchlistViewModel
                             current.toBuilder().putWatchlistFilters(owner, filters.encode()).build()
                         }
                     if (state.value.owner != owner || repository.state.value.owner != owner) return@launch
-                    val filters = WatchlistFilters.decode(saved.watchlistFiltersMap[owner])
+                    val filters =
+                        visibleFilters(WatchlistFilters.decode(saved.watchlistFiltersMap[owner])).copy(
+                            sort = state.value.filters.sort,
+                        )
                     if (filters == state.value.filters) return@launch
                     load?.cancel()
                     generation++
@@ -189,7 +234,9 @@ class WatchlistViewModel
                             owner = owner,
                             category = state.value.category,
                             filters = filters,
+                            categoryContractKnown = state.value.categoryContractKnown,
                             viewOptions = state.value.viewOptions,
+                            v2ViewOptions = state.value.v2ViewOptions,
                         )
                     refresh(force = true, eagerInitialFill = true)
                 } catch (cancel: CancellationException) {
@@ -203,6 +250,9 @@ class WatchlistViewModel
                 }
             }
         }
+
+        private fun visibleFilters(filters: WatchlistFilters): WatchlistFilters =
+            if (isV2Destination) filters else filters.copy(genreIds = null, mediaType = null)
 
         fun refresh(
             force: Boolean = false,
@@ -220,6 +270,7 @@ class WatchlistViewModel
                 ViewOptions(
                     columns = value.columns.coerceIn(1, 12),
                     spacing = value.spacing.coerceIn(0, 32),
+                    showDetails = value.showDetails,
                     showBackdrop = value.showBackdrop,
                     showTitles = value.showTitles,
                 )
@@ -230,6 +281,27 @@ class WatchlistViewModel
             viewModelScope.launch {
                 preferences.updateData { current ->
                     current.toBuilder().putWatchlistViewOptions(owner, Json.encodeToString(options)).build()
+                }
+            }
+        }
+
+        fun saveV2ViewOptions(value: ViewOptions) {
+            val owner = state.value.owner ?: return
+            val options =
+                ViewOptions(
+                    columns = value.columns.coerceIn(1, 12),
+                    spacing = value.spacing.coerceIn(0, 32),
+                    showDetails = value.showDetails,
+                    showBackdrop = value.showBackdrop,
+                    showTitles = value.showTitles,
+                )
+            if (options == state.value.v2ViewOptions) return
+            state.value = state.value.copy(v2ViewOptions = options)
+            columns = options.columns
+            prefetch()
+            viewModelScope.launch {
+                preferences.updateData { current ->
+                    current.toBuilder().putWatchlistV2ViewOptions(owner, Json.encodeToString(options)).build()
                 }
             }
         }
@@ -317,6 +389,8 @@ class WatchlistViewModel
         }
 
         fun isWatchlistTop() = navigation.backStack.lastOrNull() == Destination.Watchlist
+
+        fun isWatchlistV2Top() = navigation.backStack.lastOrNull() == Destination.WatchlistV2
 
         fun consumeRandomReturnFocus() {
             state.value = state.value.copy(restoreRandomFocus = false)
@@ -482,6 +556,7 @@ class WatchlistViewModel
                                 page = newLastPage,
                                 totalPages = result.totalPages,
                                 totalResults = result.totalResults,
+                                categoryContractKnown = true,
                                 loading = false,
                                 error = null,
                                 failedPage = null,

@@ -289,4 +289,8 @@ message AppPreferences {
   // Collections and Leaving Soon have independent presentation settings.
   map<string, string> collections_view_options = 20;
   map<string, string> leaving_soon_view_options = 21;
+  // Debug-only Watchlist V2 display settings, separate from the established Watchlist.
+  map<string, string> watchlist_v2_view_options = 22;
+  // Discover Movies/Shows presentation, scoped by Seerr account and destination.
+  map<string, string> discover_view_options = 23;
 }

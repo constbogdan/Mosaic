@@ -75,6 +75,8 @@ import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.api.seerr.model.LibraryCollectionItem
 import com.github.damontecres.wholphin.api.seerr.model.LibraryCollectionsResponse
 import com.github.damontecres.wholphin.api.seerr.model.Season
+import com.github.damontecres.wholphin.data.filter.DiscoverSort
+import com.github.damontecres.wholphin.data.filter.DiscoverSortAndDirection
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.data.model.CatalogMediaType
 import com.github.damontecres.wholphin.data.model.DiscoverItem
@@ -87,6 +89,9 @@ import com.github.damontecres.wholphin.data.model.WatchlistCategory
 import com.github.damontecres.wholphin.data.model.WatchlistEntry
 import com.github.damontecres.wholphin.data.model.WatchlistFilter
 import com.github.damontecres.wholphin.data.model.WatchlistMembership
+import com.github.damontecres.wholphin.data.model.WatchlistSort
+import com.github.damontecres.wholphin.preferences.AppPreferences
+import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.services.CollectionDetailsData
 import com.github.damontecres.wholphin.services.CollectionMovieLink
 import com.github.damontecres.wholphin.services.CollectionsEntry
@@ -139,7 +144,11 @@ import com.github.damontecres.wholphin.ui.detail.discover.SeerrProfile
 import com.github.damontecres.wholphin.ui.detail.discover.SeerrRequestData
 import com.github.damontecres.wholphin.ui.detail.discover.originalLanguageName
 import com.github.damontecres.wholphin.ui.detail.series.FocusedEpisodeFooter
+import com.github.damontecres.wholphin.ui.discover.DiscoverGridHeader
+import com.github.damontecres.wholphin.ui.discover.DiscoverPosterGrid
+import com.github.damontecres.wholphin.ui.discover.LocalQuickMovieRequest
 import com.github.damontecres.wholphin.ui.discover.QuickMovieConfirmGate
+import com.github.damontecres.wholphin.ui.discover.QuickMovieRequestActions
 import com.github.damontecres.wholphin.ui.fresh.FreshPage
 import com.github.damontecres.wholphin.ui.fresh.FreshScreenState
 import com.github.damontecres.wholphin.ui.fresh.FreshViewModel
@@ -147,6 +156,7 @@ import com.github.damontecres.wholphin.ui.leavingsoon.LeavingSoonPage
 import com.github.damontecres.wholphin.ui.leavingsoon.LeavingSoonScreenState
 import com.github.damontecres.wholphin.ui.leavingsoon.LeavingSoonViewModel
 import com.github.damontecres.wholphin.ui.nav.Destination
+import com.github.damontecres.wholphin.ui.nav.DestinationContent
 import com.github.damontecres.wholphin.ui.nav.LocalActiveDrawerFocusRequester
 import com.github.damontecres.wholphin.ui.setup.SwitchServerContent
 import com.github.damontecres.wholphin.ui.setup.SwitchServerViewModel
@@ -155,9 +165,11 @@ import com.github.damontecres.wholphin.ui.watchlist.WatchlistActionButton
 import com.github.damontecres.wholphin.ui.watchlist.WatchlistActionViewModel
 import com.github.damontecres.wholphin.ui.watchlist.WatchlistPage
 import com.github.damontecres.wholphin.ui.watchlist.WatchlistScreenState
+import com.github.damontecres.wholphin.ui.watchlist.WatchlistV2Page
 import com.github.damontecres.wholphin.ui.watchlist.WatchlistViewModel
 import com.github.damontecres.wholphin.ui.watchlist.watchlistBookmarkIcon
 import com.github.damontecres.wholphin.ui.watchlist.watchlistFilterIconColor
+import com.github.damontecres.wholphin.util.DataLoadingState
 import com.github.damontecres.wholphin.util.LoadingState
 import com.github.damontecres.wholphin.util.WholphinDispatchers
 import com.github.damontecres.wholphin.util.configure
@@ -1274,6 +1286,305 @@ class BasicUiTests {
         }
         composeTestRule.onAllNodesWithContentDescription("On my Watchlist", useUnmergedTree = true).assertCountEquals(0)
         composeTestRule.onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test
+    fun discover_poster_browser_accepts_typed_watchlist_keys_with_matching_numeric_ids() {
+        fun entry(
+            type: CatalogMediaType,
+            itemType: SeerrItemType,
+            title: String,
+        ) = WatchlistEntry(
+            MediaKey.Catalog(type, 42),
+            title,
+            Instant.EPOCH,
+            null,
+            null,
+            null,
+            DiscoverItem(42, itemType, title, null, null, SeerrAvailability.UNKNOWN, null, null, null, null, null),
+        )
+        val rows =
+            listOf(
+                entry(CatalogMediaType.MOVIE, SeerrItemType.MOVIE, "Movie 42"),
+                entry(CatalogMediaType.SERIES, SeerrItemType.TV, "Series 42"),
+            )
+        val selected = mutableListOf<MediaKey.Catalog>()
+        composeTestRule.setContent {
+            WholphinTheme {
+                DiscoverPosterGrid(
+                    state = DataLoadingState.Success(rows),
+                    itemForCard = { it.item },
+                    onClickItem = { _, row -> selected += row.key },
+                    onLongClickItem = { _, _ -> },
+                    positionCallback = { _, _ -> },
+                    gridFocusRequester = remember { FocusRequester() },
+                    itemKey = { rows[it].gridId },
+                    modifier = Modifier.height(350.dp),
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Movie 42").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Series 42").assertIsDisplayed()
+        val cards = composeTestRule.onAllNodes(hasClickAction())
+        cards[0].requestFocus().performClickEnter()
+        cards[1].requestFocus().performClickEnter()
+        Assert.assertEquals(rows.map { it.key }, selected)
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land")
+    fun discover_poster_browser_optional_native_header_tracks_focused_summary() {
+        val rows =
+            mutableStateOf(
+                listOf(
+                    DiscoverItem(
+                        41,
+                        SeerrItemType.MOVIE,
+                        "First film",
+                        null,
+                        "First synopsis",
+                        SeerrAvailability.UNKNOWN,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                    ),
+                    DiscoverItem(
+                        42,
+                        SeerrItemType.MOVIE,
+                        "Second film",
+                        null,
+                        "Second synopsis",
+                        SeerrAvailability.UNKNOWN,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                    ),
+                ),
+            )
+        val showDetails = mutableStateOf(false)
+        val focusedIndex = mutableStateOf(-1)
+        composeTestRule.setContent {
+            WholphinTheme {
+                DiscoverPosterGrid(
+                    state = DataLoadingState.Success(rows.value),
+                    itemForCard = { it },
+                    onClickItem = { _, _ -> },
+                    onLongClickItem = { _, _ -> },
+                    positionCallback = { _, index -> focusedIndex.value = index },
+                    gridFocusRequester = remember { FocusRequester() },
+                    showDetails = showDetails.value,
+                    modifier = Modifier.height(500.dp),
+                )
+            }
+        }
+        composeTestRule.onAllNodesWithText("First synopsis").assertCountEquals(0)
+        composeTestRule.runOnIdle { showDetails.value = true }
+        composeTestRule.onNodeWithText("First synopsis").assertIsDisplayed()
+        val cards = composeTestRule.onAllNodes(hasClickAction())
+        cards.assertCountEquals(2)
+        cards[0].requestFocus().performKeyInput { pressKey(Key.DirectionRight) }
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle { Assert.assertEquals(1, focusedIndex.value) }
+        composeTestRule.onNodeWithText("Second synopsis").assertExists()
+        composeTestRule.onAllNodesWithText("First synopsis").assertCountEquals(0)
+        composeTestRule.runOnIdle {
+            rows.value =
+                rows.value +
+                DiscoverItem(
+                    43,
+                    SeerrItemType.MOVIE,
+                    "Third film",
+                    null,
+                    "Third synopsis",
+                    SeerrAvailability.UNKNOWN,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                )
+        }
+        composeTestRule.onNodeWithText("Second synopsis").assertExists()
+        composeTestRule.onAllNodesWithText("First synopsis").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land")
+    fun watchlist_v2_native_header_routes_category_filter_sort_and_view_options() {
+        val row =
+            WatchlistEntry(
+                MediaKey.Catalog(CatalogMediaType.MOVIE, 42),
+                "Saved 42",
+                Instant.EPOCH,
+                null,
+                null,
+                null,
+                DiscoverItem(42, SeerrItemType.MOVIE, "Saved 42", null, null, SeerrAvailability.UNKNOWN, null, null, null, null, null),
+            )
+        val screen =
+            MutableStateFlow(
+                WatchlistScreenState(owner = "viewer", entries = listOf(row), page = 1, totalResults = 1, categoryContractKnown = true),
+            )
+        val repository = mockk<WatchlistRepository>()
+        every { repository.state } returns MutableStateFlow(WatchlistSnapshot(owner = "viewer"))
+        val viewModel = mockk<WatchlistViewModel>(relaxed = true)
+        every { viewModel.state } returns screen
+        every { viewModel.repository } returns repository
+        every { viewModel.isWatchlistV2Top() } returns true
+        composeTestRule.setContent { WholphinTheme { WatchlistV2Page(viewModel = viewModel) } }
+        composeTestRule.onNodeWithContentDescription("All").assertIsDisplayed()
+        composeTestRule
+            .onNodeWithContentDescription("Documentary")
+            .assertIsDisplayed()
+            .requestFocus()
+            .performClickEnter()
+        verify(exactly = 1) { viewModel.category(WatchlistCategory.DOCUMENTARY) }
+        composeTestRule.onAllNodesWithText("Saved 42").assertCountEquals(2)
+        composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).requestFocus().performKeyInput {
+            pressKey(Key.DirectionUp)
+        }
+        composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).assertIsNotFocused()
+        composeTestRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).assertIsFocused()
+        composeTestRule.onNodeWithContentDescription("Movies").requestFocus().performClickEnter()
+        verify(exactly = 1) { viewModel.category(WatchlistCategory.MOVIES) }
+        composeTestRule.onNodeWithContentDescription("Owned: All").requestFocus().performClickEnter()
+        verify(exactly = 1) { viewModel.owned(WatchlistFilter.YES) }
+        composeTestRule.onNodeWithText("Recently added").requestFocus().performClickEnter()
+        composeTestRule.onNodeWithText("Title A–Z").requestFocus().performClickEnter()
+        verify(exactly = 1) { viewModel.sort(WatchlistSort.TITLE_ASC) }
+        composeTestRule.onNodeWithContentDescription("View options").requestFocus().performClickEnter()
+        composeTestRule.onAllNodesWithText("View options").assertCountEquals(2)
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land")
+    fun watchlist_v2_destination_routes_to_native_browser_in_release_variant() {
+        composeTestRule.setContent {
+            WholphinTheme {
+                DestinationContent(
+                    destination = Destination.WatchlistV2,
+                    preferences = UserPreferences(AppPreferences.getDefaultInstance(), null),
+                    onClearBackdrop = {},
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Watchlist V2").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land")
+    fun watchlist_v2_random_restores_its_header_button_and_cancels_pending_lookup_on_back() {
+        val row =
+            WatchlistEntry(
+                MediaKey.Catalog(CatalogMediaType.MOVIE, 42),
+                "Saved 42",
+                Instant.EPOCH,
+                null,
+                null,
+                null,
+                DiscoverItem(42, SeerrItemType.MOVIE, "Saved 42", null, null, SeerrAvailability.UNKNOWN, null, null, null, null, null),
+            )
+        val screen =
+            MutableStateFlow(
+                WatchlistScreenState(owner = "viewer", entries = listOf(row), page = 1, totalResults = 1, categoryContractKnown = true),
+            )
+        val repository = mockk<WatchlistRepository>()
+        every { repository.state } returns MutableStateFlow(WatchlistSnapshot(owner = "viewer"))
+        val viewModel = mockk<WatchlistViewModel>(relaxed = true)
+        every { viewModel.state } returns screen
+        every { viewModel.repository } returns repository
+        every { viewModel.isWatchlistV2Top() } returns true
+        composeTestRule.setContent { WholphinTheme { WatchlistV2Page(viewModel = viewModel) } }
+
+        composeTestRule.onNodeWithContentDescription("Random").requestFocus().performClickEnter()
+        verify(exactly = 1) { viewModel.random() }
+        composeTestRule.runOnIdle { screen.value = screen.value.copy(restoreRandomFocus = true) }
+        composeTestRule.onNodeWithContentDescription("Random").assertIsFocused()
+        verify(exactly = 1) { viewModel.consumeRandomReturnFocus() }
+
+        composeTestRule.runOnIdle { screen.value = screen.value.copy(randomPending = true, restoreRandomFocus = false) }
+        composeTestRule.runOnIdle { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+        verify(exactly = 1) { viewModel.cancelRandom() }
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land")
+    fun watchlist_v2_long_press_reuses_quick_request_then_membership_dialog() {
+        val row =
+            WatchlistEntry(
+                MediaKey.Catalog(CatalogMediaType.MOVIE, 42),
+                "Saved 42",
+                Instant.EPOCH,
+                null,
+                null,
+                null,
+                DiscoverItem(42, SeerrItemType.MOVIE, "Saved 42", null, null, SeerrAvailability.UNKNOWN, null, null, null, null, null),
+            )
+        val screen =
+            MutableStateFlow(
+                WatchlistScreenState(owner = "viewer", entries = listOf(row), page = 1, totalResults = 1, categoryContractKnown = true),
+            )
+        val repository = mockk<WatchlistRepository>()
+        every { repository.state } returns
+            MutableStateFlow(WatchlistSnapshot(owner = "viewer", membership = mapOf(row.key to WatchlistMembership.MEMBER)))
+        val viewModel = mockk<WatchlistViewModel>(relaxed = true)
+        every { viewModel.state } returns screen
+        every { viewModel.repository } returns repository
+        every { viewModel.isWatchlistV2Top() } returns true
+        var quickRequestOpen = 0
+        composeTestRule.setContent {
+            WholphinTheme {
+                CompositionLocalProvider(
+                    LocalQuickMovieRequest provides
+                        QuickMovieRequestActions { _, onUnavailable, _ ->
+                            quickRequestOpen++
+                            onUnavailable()
+                        },
+                ) {
+                    WatchlistV2Page(viewModel = viewModel)
+                }
+            }
+        }
+        composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).requestFocus().performKeyInput {
+            keyDown(Key.DirectionCenter)
+            advanceEventTime(800)
+            keyUp(Key.DirectionCenter)
+        }
+        Assert.assertEquals(1, quickRequestOpen)
+        composeTestRule.onNodeWithText("Remove from my Watchlist").assertIsDisplayed()
+        composeTestRule.waitUntil(timeoutMillis = 3000) {
+            runCatching { composeTestRule.onNodeWithText("Remove from my Watchlist").assertIsEnabled() }.isSuccess
+        }
+        composeTestRule.onNodeWithText("Remove from my Watchlist").requestFocus().performClickEnter()
+        verify(exactly = 1) { viewModel.changeMembership(row, false) }
+        composeTestRule.onNodeWithText("Remove from my Watchlist").assertDoesNotExist()
+        composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).assertIsFocused()
+    }
+
+    @Test
+    fun discover_header_keeps_existing_sort_and_no_view_options_by_default() {
+        composeTestRule.setContent {
+            WholphinTheme {
+                DiscoverGridHeader(
+                    showHeader = true,
+                    showTitle = true,
+                    title = "Movies",
+                    sortAndDirection = DiscoverSortAndDirection(),
+                    onSortChange = {},
+                    sortOptions = listOf(DiscoverSort.POPULARITY),
+                    getPossibleFilterValues = { emptyList() },
+                    onClickShowViewOptions = {},
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("Movies").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Popularity", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("View options").assertDoesNotExist()
     }
 
     @Test
@@ -3660,6 +3971,7 @@ class BasicUiTests {
         composeTestRule.setContent {
             WholphinTheme { WatchlistPage(viewModel = viewModel) }
         }
+        composeTestRule.onNodeWithContentDescription("Documentary").assertDoesNotExist()
         composeTestRule.onNodeWithText("1 / 25").assertIsDisplayed()
         composeTestRule.onAllNodesWithText("Watchlist (25)").assertCountEquals(0)
         composeTestRule.onNode(hasText("Saved 1") and hasClickAction()).performKeyInput { pressKey(Key.DirectionUp) }
@@ -3678,6 +3990,7 @@ class BasicUiTests {
                         WatchlistCategory.MOVIES -> "Movies"
                         WatchlistCategory.SHOWS -> "Shows"
                         WatchlistCategory.ANIMATION -> "Animation"
+                        WatchlistCategory.DOCUMENTARY -> "Documentary"
                     }
                 composeTestRule.onNodeWithContentDescription(label).requestFocus().performClickEnter()
                 // Compose invalidates the old key map while it still owns 20 rows.

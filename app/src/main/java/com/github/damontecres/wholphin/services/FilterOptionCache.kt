@@ -24,6 +24,7 @@ import com.github.damontecres.wholphin.data.filter.PlayedFilter
 import com.github.damontecres.wholphin.data.filter.StudioFilter
 import com.github.damontecres.wholphin.data.filter.VideoTypeFilter
 import com.github.damontecres.wholphin.data.filter.YearFilter
+import com.github.damontecres.wholphin.data.model.CatalogMediaType
 import com.github.damontecres.wholphin.services.hilt.IoCoroutineScope
 import com.github.damontecres.wholphin.ui.showToast
 import com.mayakapps.kache.InMemoryKache
@@ -42,6 +43,8 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import timber.log.Timber
+import java.text.Collator
+import java.util.Locale
 import java.util.TreeSet
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -65,6 +68,44 @@ class FilterOptionCache
                 creationScope = ioCoroutineScope
                 expireAfterWriteDuration = 1.hours
             }
+
+        /** Watchlist uses the lightweight TMDb genre lists, never Discover's slider options. */
+        suspend fun getWatchlistGenreValues(mediaType: CatalogMediaType?): List<FilterValueOption> {
+            val language = Locale.getDefault().toLanguageTag()
+            val key =
+                FilterOptionCacheKey(
+                    serverRepository.currentUser?.id,
+                    null,
+                    DiscoverMovieGenreFilter,
+                    lightweightGenre = true,
+                    language = language,
+                    mediaType = mediaType,
+                )
+            return cache
+                .getOrPut(key) {
+                    val movie =
+                        if (mediaType != CatalogMediaType.SERIES) {
+                            seerrService.api.tmdbApi
+                                .genresMovieGet(language)
+                                .mapNotNull { genre ->
+                                    if (genre.id != null && !genre.name.isNullOrBlank()) genre.id to genre.name else null
+                                }.toMap()
+                        } else {
+                            emptyMap()
+                        }
+                    val tv =
+                        if (mediaType != CatalogMediaType.MOVIE) {
+                            seerrService.api.tmdbApi
+                                .genresTvGet(language)
+                                .mapNotNull { genre ->
+                                    if (genre.id != null && !genre.name.isNullOrBlank()) genre.id to genre.name else null
+                                }.toMap()
+                        } else {
+                            emptyMap()
+                        }
+                    mergeWatchlistGenreValues(movie, tv, Locale.getDefault())
+                }.orEmpty()
+        }
 
         /**
          * Gets the possible values for a filter
@@ -266,5 +307,48 @@ class FilterOptionCache
             val userId: UUID?,
             val parentId: UUID?,
             val filterOption: FilterBy<*, *>,
+            val lightweightGenre: Boolean = false,
+            val language: String? = null,
+            val mediaType: CatalogMediaType? = null,
         )
     }
+
+internal fun mergeWatchlistGenreValues(
+    movie: Map<Int, String>,
+    tv: Map<Int, String>,
+    locale: Locale,
+): List<FilterValueOption> {
+    val collator = Collator.getInstance(locale)
+    return (movie.keys + tv.keys)
+        .distinct()
+        .map { id ->
+            val movieName = movie[id]
+            val tvName = tv[id]
+            val name =
+                if (movieName != null && tvName != null &&
+                    movieName != tvName
+                ) {
+                    "$movieName / $tvName"
+                } else {
+                    movieName ?: tvName.orEmpty()
+                }
+            FilterValueOption(name, id)
+        }.sortedWith { left, right ->
+            val order = collator.compare(left.name, right.name)
+            if (order != 0) order else (left.value as Int).compareTo(right.value as Int)
+        }
+}
+
+internal fun retainSelectedWatchlistGenreValues(
+    available: List<FilterValueOption>,
+    selectedIds: List<Int>,
+    missingLabel: (Int) -> String,
+    locale: Locale,
+): List<FilterValueOption> {
+    val missing =
+        selectedIds
+            .filter { id -> available.none { it.value == id } }
+            .map { id -> FilterValueOption(missingLabel(id), id) }
+    val collator = Collator.getInstance(locale)
+    return (available + missing).sortedWith { left, right -> collator.compare(left.name, right.name) }
+}

@@ -1,6 +1,14 @@
 package com.github.damontecres.wholphin.services
 
 import androidx.datastore.core.DataStore
+import com.github.damontecres.wholphin.api.seerr.SeerrApiClient
+import com.github.damontecres.wholphin.api.seerr.TmdbApi
+import com.github.damontecres.wholphin.api.seerr.infrastructure.Serializer
+import com.github.damontecres.wholphin.api.seerr.model.GenresMovieGet200ResponseInner
+import com.github.damontecres.wholphin.api.seerr.model.GenresTvGet200ResponseInner
+import com.github.damontecres.wholphin.api.seerr.model.PersonalWatchlistEntry
+import com.github.damontecres.wholphin.data.ServerRepository
+import com.github.damontecres.wholphin.data.filter.FilterValueOption
 import com.github.damontecres.wholphin.data.model.CatalogMediaType
 import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.MediaKey
@@ -12,14 +20,18 @@ import com.github.damontecres.wholphin.data.model.WatchlistFilter
 import com.github.damontecres.wholphin.data.model.WatchlistFilters
 import com.github.damontecres.wholphin.data.model.WatchlistMembership
 import com.github.damontecres.wholphin.data.model.WatchlistPage
+import com.github.damontecres.wholphin.data.model.WatchlistSort
 import com.github.damontecres.wholphin.data.model.watchlistFocusAfterRemoval
 import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.ui.components.ViewOptions
 import com.github.damontecres.wholphin.ui.detail.gridLeadingSlots
+import com.github.damontecres.wholphin.ui.discover.discoverViewOptions
+import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.watchlist.WatchlistViewModel
 import com.github.damontecres.wholphin.ui.watchlist.watchlistRandomTarget
 import com.github.damontecres.wholphin.ui.watchlist.watchlistViewOptions
 import com.github.damontecres.wholphin.util.WholphinDispatchers
+import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
@@ -38,6 +50,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.decodeFromString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -47,10 +60,93 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.time.Instant
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WatchlistRepositoryTest {
+    @Test fun lightweightGenreCacheFetchesEachSourceOnceAndNeverUsesSlider() =
+        runTest {
+            val tmdb = mockk<TmdbApi>()
+            coEvery { tmdb.genresMovieGet(any()) } returns listOf(GenresMovieGet200ResponseInner(id = 16, name = "Animation"))
+            coEvery { tmdb.genresTvGet(any()) } returns listOf(GenresTvGet200ResponseInner(id = 35, name = "Comedy"))
+            val client = mockk<SeerrApiClient> { every { tmdbApi } returns tmdb }
+            val seerr = mockk<SeerrService> { every { api } returns client }
+            val server = mockk<ServerRepository> { every { currentUser } returns null }
+            val cache = FilterOptionCache(mockk(), backgroundScope, mockk(), server, seerr)
+
+            assertEquals(2, cache.getWatchlistGenreValues(null).size)
+            assertEquals(2, cache.getWatchlistGenreValues(null).size)
+            coVerify(exactly = 1) { tmdb.genresMovieGet(any()) }
+            coVerify(exactly = 1) { tmdb.genresTvGet(any()) }
+            cache.getWatchlistGenreValues(CatalogMediaType.MOVIE)
+            coVerify(exactly = 2) { tmdb.genresMovieGet(any()) }
+            coVerify(exactly = 1) { tmdb.genresTvGet(any()) }
+            cache.getWatchlistGenreValues(CatalogMediaType.SERIES)
+            cache.getWatchlistGenreValues(CatalogMediaType.SERIES)
+            coVerify(exactly = 2) { tmdb.genresMovieGet(any()) }
+            coVerify(exactly = 2) { tmdb.genresTvGet(any()) }
+        }
+
+    @Test fun combinedGenresMergeOnlyExactIdsAndPreserveConflictingLabels() {
+        assertEquals(
+            listOf(FilterValueOption("Animation", 16), FilterValueOption("Animation", 116), FilterValueOption("Comedy / Comedie", 35)),
+            mergeWatchlistGenreValues(mapOf(35 to "Comedy", 16 to "Animation"), mapOf(35 to "Comedie", 116 to "Animation"), Locale.US),
+        )
+    }
+
+    @Test fun selectedGenreRemainsRemovableWhenOtherCategoryLacksItsId() {
+        assertEquals(
+            listOf(FilterValueOption("Animation", 16), FilterValueOption("Genre 878", 878)),
+            retainSelectedWatchlistGenreValues(
+                listOf(FilterValueOption("Animation", 16)),
+                listOf(878, 16),
+                { id -> "Genre $id" },
+                Locale.US,
+            ),
+        )
+    }
+
     private val opened = mutableListOf<DiscoverItem>()
+
+    @Test fun watchlistSummaryClientAcceptsOldEnhancedAndPartialResponses() {
+        val json = Serializer.kotlinxSerializationJson
+        val base = """{"tmdbId":42,"mediaType":"movie","title":"Saved title","createdAt":"2026-01-01T00:00:00Z"}"""
+        val old = json.decodeFromString<PersonalWatchlistEntry>(base)
+        assertNull(old.overview)
+        assertNull(old.genreIds)
+        assertNull(old.voteAverage)
+        assertNull(old.voteCount)
+
+        val enhanced =
+            json.decodeFromString<PersonalWatchlistEntry>(
+                """{"tmdbId":42,"mediaType":"tv","title":"Saved title","createdAt":"2026-01-01T00:00:00Z","overview":"Series synopsis","genreIds":[18],"voteAverage":8.25,"voteCount":120}""",
+            )
+        assertEquals("tv", enhanced.mediaType)
+        assertEquals("Series synopsis", enhanced.overview)
+        assertEquals(listOf(18), enhanced.genreIds)
+        assertEquals(8.25, enhanced.voteAverage?.toDouble()!!, 0.001)
+        assertEquals(120, enhanced.voteCount)
+
+        val partial =
+            json.decodeFromString<PersonalWatchlistEntry>(
+                """{"tmdbId":42,"mediaType":"movie","title":"Saved title","createdAt":"2026-01-01T00:00:00Z","overview":null,"voteAverage":null,"voteCount":null}""",
+            )
+        assertNull(partial.overview)
+        assertNull(partial.voteAverage)
+        assertNull(partial.voteCount)
+    }
+
+    @Test fun nativeDiscoverDisplayOptionsDefaultOffAndDecodeOnlySupportedFields() {
+        assertFalse(discoverViewOptions(null).showDetails)
+        assertFalse(discoverViewOptions("invalid").showDetails)
+        val saved = discoverViewOptions("""{"columns":4,"spacing":8,"showDetails":true,"showBackdrop":true,"showTitles":false}""")
+        assertEquals(4, saved.columns)
+        assertEquals(8, saved.spacing)
+        assertTrue(saved.showDetails)
+        assertTrue(saved.showBackdrop)
+        assertFalse(saved.showTitles)
+        assertEquals(12, discoverViewOptions("""{"columns":99}""").columns)
+    }
 
     private class Store(
         initial: AppPreferences = AppPreferences.getDefaultInstance(),
@@ -77,6 +173,45 @@ class WatchlistRepositoryTest {
             DiscoverItem(id, SeerrItemType.MOVIE, "Title $id", null, null, SeerrAvailability.UNKNOWN, null, null, null, null, null),
         )
 
+    @Test fun v2TypedGridKeysKeepMovieAndSeriesWithSameTmdbIdDistinctThroughSelection() =
+        screenTest { backend, _, viewModel ->
+            val movie = entry(42)
+            val series =
+                entry(42).copy(
+                    key = key(42, CatalogMediaType.SERIES),
+                    title = "Series 42",
+                    item =
+                        DiscoverItem(
+                            42,
+                            SeerrItemType.TV,
+                            "Series 42",
+                            null,
+                            null,
+                            SeerrAvailability.UNKNOWN,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                        ),
+                )
+            backend.pageResult = { _, page -> WatchlistPage(page, 1, 2, listOf(movie, series)) }
+            runCurrent()
+            val entries = viewModel.state.value.entries
+            assertEquals(2, entries.size)
+            assertNotEquals(entries[0].gridId, entries[1].gridId)
+            assertEquals(listOf("MOVIE:42", "SERIES:42"), entries.map { it.gridId })
+            viewModel.position(1, 6)
+            viewModel.open(series)
+            assertEquals(series.key, viewModel.state.value.focusedKey)
+            assertEquals(1, viewModel.state.value.focusedIndex)
+            assertEquals(SeerrItemType.TV, opened.single().type)
+            viewModel.open(movie)
+            assertEquals(movie.key, viewModel.state.value.focusedKey)
+            assertEquals(0, viewModel.state.value.focusedIndex)
+            assertEquals(SeerrItemType.MOVIE, opened.last().type)
+        }
+
     private class Backend : WatchlistBackend {
         var members = mutableSetOf<MediaKey.Catalog>()
         val batches = mutableListOf<Set<MediaKey.Catalog>>()
@@ -85,7 +220,7 @@ class WatchlistRepositoryTest {
         val identityReads = mutableListOf<Pair<WatchlistCategory, Int>>()
         var additions = 0
         var removals = 0
-        var lookup: (suspend (Set<MediaKey.Catalog>) -> Map<MediaKey.Catalog, Boolean>)? = null
+        var lookup: (suspend (Set<MediaKey.Catalog>) -> Map<MediaKey.Catalog, WatchlistMembership>)? = null
         var write: (suspend () -> Unit)? = null
         var pageResult: suspend (WatchlistCategory, Int) -> WatchlistPage = { _, page -> WatchlistPage(page, 1, 0, emptyList()) }
         var filteredPageResult: (suspend (WatchlistCategory, Int, WatchlistFilters) -> WatchlistPage)? = null
@@ -110,9 +245,10 @@ class WatchlistRepositoryTest {
             return filteredPageResult?.invoke(category, page, filters) ?: pageResult(category, page)
         }
 
-        override suspend fun membership(keys: Set<MediaKey.Catalog>): Map<MediaKey.Catalog, Boolean> {
+        override suspend fun membership(keys: Set<MediaKey.Catalog>): Map<MediaKey.Catalog, WatchlistMembership> {
             batches += keys
-            return lookup?.invoke(keys) ?: keys.associateWith { it in members }
+            return lookup?.invoke(keys)
+                ?: keys.associateWith { if (it in members) WatchlistMembership.MEMBER else WatchlistMembership.NOT_MEMBER }
         }
 
         override suspend fun add(
@@ -135,6 +271,7 @@ class WatchlistRepositoryTest {
         preferences: Store = Store(),
         sessions: MutableStateFlow<WatchlistSession?>? = null,
         backdropService: BackdropService = mockk(relaxed = true),
+        destination: Destination = Destination.Watchlist,
         block: suspend TestScope.(Backend, WatchlistRepository, WatchlistViewModel) -> Unit,
     ) = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
@@ -148,6 +285,7 @@ class WatchlistRepositoryTest {
                 WatchlistRepository(sessions ?: MutableStateFlow(WatchlistSession("A", backend) { true }), backgroundScope, { 100_000 })
             opened.clear()
             val navigation = mockk<NavigationManager>(relaxed = true)
+            every { navigation.backStack } returns mutableListOf(destination)
             every { navigation.navigateToSeerrItem(any(), null, any(), any(), any()) } answers {
                 if (arg<() -> Boolean>(2).invoke()) {
                     opened += firstArg<DiscoverItem>()
@@ -155,7 +293,7 @@ class WatchlistRepositoryTest {
                 }
                 arg<(() -> Unit)?>(4)?.invoke()
             }
-            val viewModel = WatchlistViewModel(repository, navigation, preferences, backdropService)
+            val viewModel = WatchlistViewModel(repository, navigation, preferences, backdropService, mockk(relaxed = true))
             store.put("watchlist", viewModel)
             block(backend, repository, viewModel)
         } finally {
@@ -186,6 +324,106 @@ class WatchlistRepositoryTest {
         assertEquals(WatchlistFilters(), WatchlistFilters.decode(null))
         assertEquals(WatchlistFilters(watched = WatchlistFilter.NO), WatchlistFilters.decode("obsolete:NO"))
         assertEquals(WatchlistFilters(owned = WatchlistFilter.YES), WatchlistFilters.decode("YES:obsolete"))
+        assertEquals(
+            WatchlistFilters(genreIds = listOf(16, 35), mediaType = CatalogMediaType.SERIES),
+            WatchlistFilters.decode(WatchlistFilters(genreIds = listOf(35, 16, 35), mediaType = CatalogMediaType.SERIES).encode()),
+        )
+        assertEquals(WatchlistFilters(), WatchlistFilters.decode("ALL:ALL:invalid:MISSING"))
+    }
+
+    @Test fun legacyWatchlistDoesNotApplyV2GenrePreferences() {
+        val saved = WatchlistFilters(genreIds = listOf(16), mediaType = CatalogMediaType.SERIES)
+        val preferences = Store(AppPreferences.newBuilder().putWatchlistFilters("A", saved.encode()).build())
+        screenTest(preferences, destination = Destination.Watchlist) { backend, _, viewModel ->
+            runCurrent()
+            assertNull(viewModel.state.value.filters.genreIds)
+            assertNull(backend.queries.last().mediaType)
+        }
+        screenTest(preferences, destination = Destination.WatchlistV2) { backend, _, viewModel ->
+            runCurrent()
+            assertEquals(listOf(16), viewModel.state.value.filters.genreIds)
+            assertEquals(CatalogMediaType.SERIES, backend.queries.last().mediaType)
+        }
+    }
+
+    @Test fun v2GenresPersistAndNarrowRandomAndPaging() {
+        val preferences = Store()
+        screenTest(preferences, destination = Destination.WatchlistV2) { backend, _, viewModel ->
+            backend.filteredPageResult = { _, page, filters ->
+                WatchlistPage(page, 2, if (filters.genreIds == listOf(16, 35)) 21 else 40, (1..20).map(::entry))
+            }
+            runCurrent()
+            viewModel.genres(listOf(35, 16, 35))
+            runCurrent()
+            assertEquals(listOf(16, 35), viewModel.state.value.filters.genreIds)
+            assertEquals(21, viewModel.state.value.totalResults)
+            viewModel.category(WatchlistCategory.ANIMATION)
+            runCurrent()
+            assertEquals(listOf(16, 35), backend.queries.last().genreIds)
+            assertEquals(WatchlistCategory.ANIMATION, viewModel.state.value.category)
+            viewModel.jumpToRandom(20)
+            runCurrent()
+            assertEquals(2, backend.identityReads.last().second)
+            assertEquals(listOf(16, 35), backend.queries.last().genreIds)
+            viewModel.genres(null)
+            runCurrent()
+            assertNull(viewModel.state.value.filters.genreIds)
+            assertNull(WatchlistFilters.decode(preferences.data.value.watchlistFiltersMap["A"]).genreIds)
+        }
+    }
+
+    @Test fun v2SortUsesServerQueriesAndDoesNotPersistIntoLegacyWatchlistFilters() {
+        val preferences = Store()
+        screenTest(preferences) { backend, _, viewModel ->
+            backend.filteredPageResult = { _, page, filters ->
+                val rows = if (filters.sort == WatchlistSort.TITLE_ASC) listOf(entry(2), entry(1)) else listOf(entry(1), entry(2))
+                WatchlistPage(page, 1, 2, rows)
+            }
+            runCurrent()
+            assertEquals(WatchlistSort.ADDED_DESC, backend.queries.last().sort)
+            viewModel.sort(WatchlistSort.TITLE_ASC)
+            runCurrent()
+            assertEquals(WatchlistSort.TITLE_ASC, backend.queries.last().sort)
+            assertEquals(
+                listOf(2, 1),
+                viewModel.state.value.entries
+                    .map { it.key.tmdbId },
+            )
+            viewModel.owned(WatchlistFilter.YES)
+            runCurrent()
+            assertEquals(WatchlistSort.TITLE_ASC, backend.queries.last().sort)
+            assertEquals(
+                "YES:ALL",
+                preferences.data.value.watchlistFiltersMap
+                    .getValue("A"),
+            )
+            assertEquals(WatchlistSort.ADDED_DESC, WatchlistFilters.decode(preferences.data.value.watchlistFiltersMap["A"]).sort)
+        }
+    }
+
+    @Test fun v2ViewOptionsRemainSeparateFromLegacyAndOtherUsers() {
+        val preferences = Store()
+        val sessions = MutableStateFlow<WatchlistSession?>(null)
+        screenTest(preferences, sessions) { backend, _, viewModel ->
+            sessions.value = WatchlistSession("A", backend) { true }
+            runCurrent()
+            val chosen = ViewOptions(columns = 4, spacing = 8, showDetails = true, showBackdrop = true, showTitles = false)
+            viewModel.saveV2ViewOptions(chosen)
+            runCurrent()
+            assertEquals(chosen, viewModel.state.value.v2ViewOptions)
+            assertEquals(ViewOptions(), viewModel.state.value.viewOptions)
+            assertEquals(setOf("A"), preferences.data.value.watchlistV2ViewOptionsMap.keys)
+            assertTrue(
+                preferences.data.value.watchlistViewOptionsMap
+                    .isEmpty(),
+            )
+            sessions.value = WatchlistSession("B", backend) { true }
+            runCurrent()
+            assertEquals(ViewOptions(), viewModel.state.value.v2ViewOptions)
+            sessions.value = WatchlistSession("A", backend) { true }
+            runCurrent()
+            assertEquals(chosen, viewModel.state.value.v2ViewOptions)
+        }
     }
 
     @Test fun viewOptionsPersistPerWatchlistOwnerWithoutChangingLibrarySettings() {
@@ -461,6 +699,19 @@ class WatchlistRepositoryTest {
             assertEquals(WatchlistMembership.NOT_MEMBER, repository.state.value.membership[key(1)])
         }
 
+    @Test fun unknownMembershipNeverBecomesAbsenceOrMutationPermission() =
+        runTest {
+            val backend = Backend()
+            backend.lookup = { keys -> keys.associateWith { WatchlistMembership.UNKNOWN } }
+            backend.pageResult = { _, _ -> WatchlistPage(1, 1, 1, listOf(entry(1))) }
+            val repository = WatchlistRepository(MutableStateFlow(WatchlistSession("A", backend) { true }), backgroundScope, { 100_000 })
+            runCurrent()
+            repository.page(WatchlistCategory.ALL, 1)
+            assertEquals(WatchlistMembership.UNKNOWN, repository.state.value.membership[key(1)])
+            assertFalse(repository.setMembership(key(1), true, "Title"))
+            assertEquals(0, backend.additions)
+        }
+
     @Test fun membershipReadPreservesCancellation() =
         runTest {
             val backend = Backend()
@@ -533,8 +784,23 @@ class WatchlistRepositoryTest {
         assertEquals(4, watchlistFocusAfterRemoval(5, 5))
         assertEquals(0, watchlistFocusAfterRemoval(0, 0))
         assertEquals(2, watchlistFocusAfterRemoval(2, 8))
-        assertEquals(listOf("all", "movies", "series", "animation"), WatchlistCategory.entries.map { it.query })
+        assertEquals(listOf("all", "movies", "series", "animation", "documentary"), WatchlistCategory.entries.map { it.query })
     }
+
+    @Test fun v2DocumentaryUsesTheExistingCategoryPath() =
+        screenTest(destination = Destination.WatchlistV2) { backend, _, viewModel ->
+            runCurrent()
+            backend.pageResult = { _, page ->
+                WatchlistPage(page, 2, 21, ((page - 1) * 20 + 1..minOf(page * 20, 21)).map(::entry))
+            }
+            viewModel.category(WatchlistCategory.DOCUMENTARY)
+            runCurrent()
+            assertEquals(WatchlistCategory.DOCUMENTARY, backend.reads.last().first)
+            viewModel.jumpToRandom(20)
+            runCurrent()
+            assertEquals(WatchlistCategory.DOCUMENTARY to 2, backend.identityReads.single())
+            assertEquals(21, opened.single().id)
+        }
 
     @Test fun boundedBulkAndOverlappingCallersCoalesce() =
         runTest {
@@ -571,7 +837,7 @@ class WatchlistRepositoryTest {
             old.lookup = { keys ->
                 withContext(NonCancellable) {
                     gate.await()
-                    keys.associateWith { true }
+                    keys.associateWith { WatchlistMembership.MEMBER }
                 }
             }
             val sessions = MutableStateFlow<WatchlistSession?>(WatchlistSession("A", old) { true })
@@ -621,7 +887,7 @@ class WatchlistRepositoryTest {
             val gate = CompletableDeferred<Unit>()
             backend.lookup = { keys ->
                 gate.await()
-                keys.associateWith { false }
+                keys.associateWith { WatchlistMembership.NOT_MEMBER }
             }
             val pending = async { repository.membership(setOf(key(1)), refresh = true) }
             runCurrent()
@@ -708,7 +974,7 @@ class WatchlistRepositoryTest {
                 assertNull(pages.first().posterPath)
                 assertNull(pages.first().genreIds)
             }
-            assertEquals(12, backend.reads.size)
+            assertEquals(WatchlistCategory.entries.size * 3, backend.reads.size)
             assertTrue(
                 repository.state.value.membership.values
                     .all { it == WatchlistMembership.MEMBER },
@@ -749,7 +1015,7 @@ class WatchlistRepositoryTest {
                 backend.members.addAll((1..45).map { key(it) })
                 val repository =
                     WatchlistRepository(MutableStateFlow(WatchlistSession("A", backend) { true }), backgroundScope, { 100_000 })
-                val viewModel = WatchlistViewModel(repository, mockk(relaxed = true), Store(), mockk(relaxed = true))
+                val viewModel = WatchlistViewModel(repository, mockk(relaxed = true), Store(), mockk(relaxed = true), mockk(relaxed = true))
                 store.put("watchlist", viewModel)
                 runCurrent()
                 assertEquals(20, viewModel.state.value.entries.size)
@@ -808,7 +1074,8 @@ class WatchlistRepositoryTest {
                 val preferences = Store(AppPreferences.newBuilder().putWatchlistViewOptions("A", """{"columns":10}""").build())
                 val repository =
                     WatchlistRepository(MutableStateFlow(WatchlistSession("A", backend) { true }), backgroundScope, { 100_000 })
-                val viewModel = WatchlistViewModel(repository, mockk(relaxed = true), preferences, mockk(relaxed = true))
+                val viewModel =
+                    WatchlistViewModel(repository, mockk(relaxed = true), preferences, mockk(relaxed = true), mockk(relaxed = true))
                 store.put("watchlist", viewModel)
                 runCurrent()
                 assertEquals(listOf(1), backend.reads.map { it.second })
@@ -847,7 +1114,7 @@ class WatchlistRepositoryTest {
                         backgroundScope,
                         { 100_000 },
                     )
-                val viewModel = WatchlistViewModel(repository, mockk(relaxed = true), Store(), mockk(relaxed = true))
+                val viewModel = WatchlistViewModel(repository, mockk(relaxed = true), Store(), mockk(relaxed = true), mockk(relaxed = true))
                 store.put("watchlist", viewModel)
                 runCurrent()
                 viewModel.position(0, 6)
@@ -888,7 +1155,7 @@ class WatchlistRepositoryTest {
                 }
                 val repository =
                     WatchlistRepository(MutableStateFlow(WatchlistSession("A", backend) { true }), backgroundScope, { 100_000 })
-                val viewModel = WatchlistViewModel(repository, mockk(relaxed = true), Store(), mockk(relaxed = true))
+                val viewModel = WatchlistViewModel(repository, mockk(relaxed = true), Store(), mockk(relaxed = true), mockk(relaxed = true))
                 store.put("watchlist", viewModel)
                 runCurrent()
                 viewModel.position(19, 6)

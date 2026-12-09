@@ -192,17 +192,7 @@ class NavDrawerService
             userDto: ServerUserConfig,
             discoverActive: Boolean,
         ) {
-            val builtins =
-                buildList {
-                    add(NavDrawerItem.Favorites)
-                    if (discoverActive) {
-                        add(NavDrawerItem.Discover)
-                        add(NavDrawerItem.Fresh)
-                        add(NavDrawerItem.LeavingSoon)
-                        add(NavDrawerItem.Collections)
-                        add(NavDrawerItem.Watchlist)
-                    }
-                }
+            val builtins = builtInNavItems(discoverActive)
             val allLibraries = getAllUserLibraries(user.id, userDto.tvAccess)
             val libraries =
                 allLibraries
@@ -267,3 +257,16 @@ data class NavDrawerItemState(
 )
 
 val UserDto.tvAccess: Boolean get() = policy?.enableLiveTvAccess == true
+
+internal fun builtInNavItems(discoverActive: Boolean): List<NavDrawerItem> =
+    buildList {
+        add(NavDrawerItem.Favorites)
+        if (discoverActive) {
+            add(NavDrawerItem.Discover)
+            add(NavDrawerItem.Fresh)
+            add(NavDrawerItem.LeavingSoon)
+            add(NavDrawerItem.Collections)
+            add(NavDrawerItem.Watchlist)
+            add(NavDrawerItem.WatchlistV2)
+        }
+    }

@@ -170,6 +170,9 @@ sealed class Destination(
     data object Watchlist : Destination(false)
 
     @Serializable
+    data object WatchlistV2 : Destination(false)
+
+    @Serializable
     data object Downloads : Destination(false)
 
     @Serializable

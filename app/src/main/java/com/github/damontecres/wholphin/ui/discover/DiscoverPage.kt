@@ -83,6 +83,7 @@ fun DiscoverPage(
                 DiscoverRequestGrid(
                     viewModelKey = "movies",
                     showTitle = false,
+                    showLogos = preferences.appPreferences.interfacePreferences.showLogos,
                     destination =
                         Destination.DiscoverMoreResult(
                             DiscoverRequestType.DISCOVER_MOVIES,
@@ -101,6 +102,7 @@ fun DiscoverPage(
                 DiscoverRequestGrid(
                     viewModelKey = "tv",
                     showTitle = false,
+                    showLogos = preferences.appPreferences.interfacePreferences.showLogos,
                     destination =
                         Destination.DiscoverMoreResult(
                             DiscoverRequestType.DISCOVER_TV,

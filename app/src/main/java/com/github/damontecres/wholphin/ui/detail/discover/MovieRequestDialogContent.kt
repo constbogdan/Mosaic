@@ -76,6 +76,7 @@ internal fun MovieRequestDialogContent(
     onSubmit: (MovieRequest) -> Unit,
     confirmAction: () -> Boolean,
     onPosterClick: (() -> Unit)? = null,
+    showCollectionCue: Boolean = false,
 ) {
     val movieId = movie?.id
     val title = movie?.title ?: fallbackItem?.title
@@ -236,6 +237,29 @@ internal fun MovieRequestDialogContent(
                 }
             }
             OriginalLanguageText(movie?.originalLanguage, Modifier.padding(top = 6.dp))
+            if (showCollectionCue) {
+                val collectionName = quickRequestCollectionName(movie)
+                if (collectionName != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("quickRequestCollectionCue"),
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_animated_images),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            collectionName,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 26.dp, bottom = 18.dp)) {
                 when (loading) {
                     is LoadingState.Error -> {
@@ -295,6 +319,14 @@ internal fun MovieRequestDialogContent(
         }
     }
 }
+
+internal fun quickRequestCollectionName(movie: MovieDetails?): String? =
+    movie
+        ?.collection
+        ?.takeIf { (it.id ?: 0) > 0 }
+        ?.name
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
 
 /** One layout-scoped loop: cancellation of its LaunchedEffect also cancels an in-flight scroll. */
 internal suspend fun runMovieSynopsisAutoScroll(
