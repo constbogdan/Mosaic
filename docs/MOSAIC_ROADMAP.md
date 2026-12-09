@@ -70,10 +70,57 @@ Downloads, Discover, Watchlist, Collections, and Suggestions. See
 
 ### Watchlist
 
-- Phase 2 local review candidate: personal paginated destination, exclusive category filters,
-  session-scoped membership, and page/Discover-detail actions. Device acceptance and publication
-  remain separate; personal identity and backend capability failures do not become empty lists.
-- Add a dedicated destination, filtering, sorting, and grouping.
+- Phase 6C is an operator-accepted, uncommitted local foundation candidate layered on the accepted
+  Phase 5 worktree: V2's existing session-scoped Watchlist membership read uses
+  the new selected-dimension `/media/membership` contract; the existing page
+  payload supplies optional Seerr availability status to `DiscoverItemCard`.
+  The shared Quick Request dialog gains passive movie Collection context from
+  its already-loaded details. No cross-surface badge rollout, membership
+  polling or original Watchlist replacement is included. Seerr `custom-v1.0.61`
+  is published and operator-reported deployed. The first physical-TV/Web run
+  passed 27/28; the corrected APK passed its 7/7 retest, accepting all 28
+  original scenarios across the two builds, not independently rerunning them
+  all on the corrected build. The ordinary-user Collections catalogue failure
+  came from Mosaic requiring administrative diagnostics omitted by the Seerr
+  response; the generated-client contract now makes them optional. Operator-run
+  administrator and ordinary-user read-only probes passed 20/20 membership
+  requests and both 88-result Collections catalogues. The earlier emulator ANR
+  did not recur, but its cause remains unknown. The 100-key proxy case, live
+  unknown state, wholly unowned collection membership, Fresh expiry/cold-cache
+  costs, same-numeric movie/TV production collision, PostgreSQL runtime, and
+  actual NAS image digest/backup status remain unverified. The operator has
+  separately approved a narrow release-visibility change: the original
+  Watchlist and V2 now coexist under the existing Seerr eligibility gate in
+  `defaultRelease`, and V2 renders as its destination rather than falling back
+  to Home. The accepted Phase 6C checkpoint is preserved separately. The
+  minified release variant and focused release routing test passed locally;
+  authenticated release-variant emulator checks R01–R08 passed. The operator
+  accepted the remaining physical-TV gap for this release-visibility delta and
+  authorized cumulative Phases 1–6C Development publication through the
+  protected PR pipeline. The accepted Phase 6C checkpoint remains unchanged;
+  hosted validation and release identities belong in the external publication
+  record, not in unverified local acceptance claims.
+
+- Phase 5B/5C is an uncommitted, operator-accepted native-first candidate: V2 reuses Discover's Genres multiselect, obtains lightweight localized TMDb definitions through the existing option cache, and sends exact-ID AND filters to Seerr before pagination. Independent media type is a backend/model constraint with no visible control. Physical-TV Phase 5 acceptance passed 40/40 checks; Mosaic publication remains separate.
+
+- The Seerr Phase 5A/5B/5C backend/Web dependency is published as PR #74 and `custom-v1.0.60` (merge `ff1c4029c523b2d3624a704fb754e0d8f768b9d2`). The operator reports it deployed, Seerr Web filtering working, and Mosaic V2 physical-TV filtering accepted 40/40. The actual NAS digest/backup status is not independently verified; Mosaic V2 is not published.
+
+- The earlier clean-build Hilt failure did not recur in isolated no-build-cache main and accepted-Phase-5 runs; its cause remains unknown, and hosted Full remains the publication gate. Independent deployed-API media-type verification still needs an authorized read-only session; source fixtures are not a live check.
+
+- Watchlist V2 Phase 4 passed operator physical-TV presentation/interaction
+  25/25 and deployed-Seerr integration 5/5 (30/30 total, zero observed
+  failures). The Mosaic V2 candidate remains unpublished. Phase 5A adds
+  cross-media Documentary to its native category ribbon. All
+  Watchlist clients' Movies/Shows results now exclude genres 16 and 99;
+  the original Mosaic Watchlist keeps its four-button presentation;
+  backend publication and Phase 5 physical-TV acceptance have since passed;
+  Mosaic publication remains a separate gate.
+- Watchlist V2 retains personal pagination, session-scoped membership and
+  native page/Discover-detail actions. Personal identity and backend capability
+  failures remain explicit rather than becoming empty lists.
+- Publish the accepted native-first V2 destination, filtering and sorting through
+  the authorized PR and hosted-validation workflow. Grouping remains a
+  separate future design choice, not implicit Phase 6 scope.
 - Reuse watchlist membership on cards and across Discover, Collections, and Suggestions.
 
 ### Collections and franchises

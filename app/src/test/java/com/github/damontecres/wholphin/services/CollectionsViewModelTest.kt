@@ -150,6 +150,53 @@ class CollectionsViewModelTest {
         { true },
     )
 
+    @Test fun changingUserDiscardsPreviousCatalogueBeforeLoadingNewSession() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                var collectionId = 1
+                val backend =
+                    object : CollectionsBackend {
+                        override suspend fun page(
+                            skip: Int,
+                            filter: CollectionsFilter,
+                            sort: CollectionsSort,
+                        ) = CollectionsPageData(
+                            skip,
+                            20,
+                            1,
+                            LibraryCollectionsResponse.Status.COMPLETE,
+                            false,
+                            0,
+                            listOf(entry(collectionId)),
+                        )
+
+                        override suspend fun detail(id: Int) = CollectionDetailsData(id, "Collection $id", null, null, null, emptyList())
+                    }
+                val sessions = MutableStateFlow<CollectionsSession?>(session(backend, "ordinary"))
+                val vm = model(backend, sessions)
+                runCurrent()
+                assertEquals(
+                    "tmdb:collection:1",
+                    vm.state.value.entries
+                        .single()
+                        .gridId,
+                )
+                collectionId = 2
+                sessions.value = session(backend, "administrator")
+                runCurrent()
+                assertEquals("administrator", vm.state.value.owner)
+                assertEquals(
+                    "tmdb:collection:2",
+                    vm.state.value.entries
+                        .single()
+                        .gridId,
+                )
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
     @Test fun browserCollectionBackKeepsOriginAndFocusedCard() =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))

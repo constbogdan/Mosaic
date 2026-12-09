@@ -265,7 +265,7 @@ internal class SeerrCollectionsBackend(
             total = response.pageInfo.results,
             status = response.status,
             stale = response.stale,
-            failedCollections = response.failedCollections,
+            failedCollections = response.failedCollections ?: 0,
             entries =
                 response.results.map { row ->
                     CollectionsEntry(

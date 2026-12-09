@@ -535,6 +535,7 @@ fun QuickMovieRequestHost(
                     posterUrl = current.item.posterUrl,
                     rating = current.rating,
                     fallbackItem = current.item,
+                    showCollectionCue = true,
                     onPosterClick =
                         current.onOpenDetails?.takeUnless { current.submitting }?.let {
                             {

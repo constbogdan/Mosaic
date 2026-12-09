@@ -39,6 +39,7 @@ fun RequestMovieDialog(
     fallbackItem: DiscoverItem? = null,
     confirmAction: () -> Boolean = { true },
     onPosterClick: (() -> Unit)? = null,
+    showCollectionCue: Boolean = false,
 ) {
     BasicDialog(
         onDismissRequest = onDismissRequest,
@@ -57,6 +58,7 @@ fun RequestMovieDialog(
             confirmAction = confirmAction,
             confirmationReady = confirmationReady,
             onPosterClick = onPosterClick,
+            showCollectionCue = showCollectionCue,
         )
     }
 }

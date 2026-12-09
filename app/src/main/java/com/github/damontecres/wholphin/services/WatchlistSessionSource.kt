@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.services
 
 import com.github.damontecres.wholphin.api.seerr.SeerrApiClient
 import com.github.damontecres.wholphin.api.seerr.WatchlistApi
+import com.github.damontecres.wholphin.api.seerr.model.MediaMembershipResultMembership
 import com.github.damontecres.wholphin.api.seerr.model.PersonalWatchlistCreate
 import com.github.damontecres.wholphin.data.CurrentUser
 import com.github.damontecres.wholphin.data.ServerRepository
@@ -14,6 +15,7 @@ import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.data.model.WatchlistCategory
 import com.github.damontecres.wholphin.data.model.WatchlistEntry
 import com.github.damontecres.wholphin.data.model.WatchlistFilters
+import com.github.damontecres.wholphin.data.model.WatchlistMembership
 import com.github.damontecres.wholphin.data.model.WatchlistPage
 import com.github.damontecres.wholphin.ui.toLocalDate
 import kotlinx.coroutines.flow.combine
@@ -108,9 +110,18 @@ internal class PersonalWatchlistBackend(
             client.watchlistApi.watchlistPage(
                 owner = "me",
                 category = category.query,
-                sort = "added_desc",
+                sort = filters.sort.query,
                 watched = filters.watchedQuery,
                 libraryStatus = filters.libraryStatus,
+                mediaType =
+                    filters.mediaType?.let {
+                        if (it == CatalogMediaType.MOVIE) {
+                            WatchlistApi.MediaTypeWatchlistPage.MOVIE
+                        } else {
+                            WatchlistApi.MediaTypeWatchlistPage.TV
+                        }
+                    },
+                genre = filters.genreIds?.joinToString(","),
                 includeArtwork = includeArtwork,
                 page = page,
             )
@@ -133,8 +144,8 @@ internal class PersonalWatchlistBackend(
                         type = if (key.mediaType == CatalogMediaType.MOVIE) SeerrItemType.MOVIE else SeerrItemType.TV,
                         title = row.title,
                         subtitle = null,
-                        overview = null,
-                        availability = SeerrAvailability.UNKNOWN,
+                        overview = row.overview,
+                        availability = SeerrAvailability.from(row.media?.status) ?: SeerrAvailability.UNKNOWN,
                         releaseDate =
                             toLocalDate(
                                 if (key.mediaType == CatalogMediaType.MOVIE) row.artwork?.releaseDate else row.artwork?.firstAirDate,
@@ -143,28 +154,40 @@ internal class PersonalWatchlistBackend(
                         backDropUrl = row.artwork?.backdropPath?.let { current.imageUrlBuilder(ImageType.BACKDROP, it) },
                         logoUrl = null,
                         jellyfinItemId = null,
+                        genreIds = row.genreIds,
+                        voteAverage = row.voteAverage?.toDouble(),
+                        voteCount = row.voteCount,
                     ),
                 )
             },
         )
     }
 
-    override suspend fun membership(keys: Set<MediaKey.Catalog>): Map<MediaKey.Catalog, Boolean> {
+    override suspend fun membership(keys: Set<MediaKey.Catalog>): Map<MediaKey.Catalog, WatchlistMembership> {
         require(keys.size in 1..100)
         val rows =
             try {
-                client.watchlistApi.watchlistMembership(keys.joinToString(",") { "${it.watchlistType()}:${it.tmdbId}" }).results
+                client.mediaApi.mediaMembership(keys.joinToString(",") { "${it.watchlistType()}:${it.tmdbId}" }, "watchlist").results
             } catch (error: com.github.damontecres.wholphin.api.seerr.infrastructure.ClientException) {
                 if (error.statusCode == 404 ||
                     error.statusCode == 405
                 ) {
                     throw WatchlistUnavailable(
-                        "Update Seerr-custom: the personal Watchlist membership API is unavailable.",
+                        "Update Seerr-custom: the media membership API is unavailable.",
                     )
                 }
                 throw error
             }
-        val values = rows.associate { watchlistKey(it.mediaType, it.tmdbId) to it.onWatchlist }
+        val values =
+            rows.associate { row ->
+                val state = requireNotNull(row.membership.watchlist) { "Incomplete Watchlist membership dimension" }
+                watchlistKey(row.mediaType.value, row.tmdbId) to
+                    when (state) {
+                        MediaMembershipResultMembership.Watchlist.MEMBER -> WatchlistMembership.MEMBER
+                        MediaMembershipResultMembership.Watchlist.ABSENT -> WatchlistMembership.NOT_MEMBER
+                        MediaMembershipResultMembership.Watchlist.UNKNOWN -> WatchlistMembership.UNKNOWN
+                    }
+            }
         require(values.size == rows.size && values.keys == keys) { "Incomplete Watchlist membership response" }
         return values
     }

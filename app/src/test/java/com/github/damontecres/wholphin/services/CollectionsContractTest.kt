@@ -92,6 +92,22 @@ class CollectionsContractTest {
             assertTrue(page.stale)
         }
 
+    @Test fun ordinaryUserCatalogueWithoutAdministrativeDiagnosticsDeserializes() =
+        runTest {
+            val requests = mutableListOf<Request>()
+            val feed =
+                backend(
+                    """{"pageInfo":{"pages":1,"page":1,"results":1,"pageSize":20},"results":[{"id":7,"name":"Saga","overview":null,"posterPath":"/poster.jpg","backdropPath":null,"availableMovies":1,"totalMovies":4,"completeness":"incomplete"}],"status":"complete","stale":false}""",
+                    requests,
+                )
+            val page = feed.page(0, CollectionsFilter.ALL, CollectionsSort.NAME_ASC)
+            validateCollectionsPage(page, 0)
+            assertEquals(1, page.total)
+            assertEquals(1, page.entries[0].summary.availableMovies)
+            assertEquals(4, page.entries[0].summary.totalMovies)
+            assertEquals(0, page.failedCollections)
+        }
+
     @Test fun malformedCompletePageIsRejected() {
         val entry =
             CollectionsEntry(

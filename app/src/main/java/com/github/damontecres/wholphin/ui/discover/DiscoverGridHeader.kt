@@ -6,6 +6,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -15,7 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.filter.DiscoverFilter
 import com.github.damontecres.wholphin.data.filter.DiscoverFilterBy
 import com.github.damontecres.wholphin.data.filter.DiscoverSort
@@ -23,6 +28,7 @@ import com.github.damontecres.wholphin.data.filter.DiscoverSortAndDirection
 import com.github.damontecres.wholphin.data.filter.FilterValueOption
 import com.github.damontecres.wholphin.ui.components.DiscoverFilterByButton
 import com.github.damontecres.wholphin.ui.components.DiscoverSortByButton
+import com.github.damontecres.wholphin.ui.components.ExpandableFaButton
 import com.github.damontecres.wholphin.ui.components.GridTitle
 
 @Composable
@@ -41,6 +47,9 @@ fun DiscoverGridHeader(
     onFilterChange: (DiscoverFilter) -> Unit = {},
     onShowFilterDropdown: ((Boolean) -> Unit)? = null,
     filterButtonFocusRequester: FocusRequester = remember { FocusRequester() },
+    leadingContent: (@Composable RowScope.() -> Unit)? = null,
+    trailingContent: (@Composable RowScope.() -> Unit)? = null,
+    showViewOptionsButton: Boolean = false,
 ) {
     AnimatedVisibility(
         showHeader,
@@ -66,7 +75,16 @@ fun DiscoverGridHeader(
                         .focusRestorer()
                         .fillMaxWidth(),
             ) {
-                if (sortOptions.isNotEmpty() || filterOptions.isNotEmpty()) {
+                if (leadingContent != null) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.focusRestorer(),
+                    ) {
+                        leadingContent()
+                    }
+                }
+                if (sortOptions.isNotEmpty() || filterOptions.isNotEmpty() || trailingContent != null || showViewOptionsButton) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -90,12 +108,16 @@ fun DiscoverGridHeader(
                                 onShow = onShowFilterDropdown,
                             )
                         }
-//                        ExpandableFaButton(
-//                            title = R.string.view_options,
-//                            iconStringRes = R.string.fa_sliders,
-//                            onClick = onClickShowViewOptions,
-//                            modifier = Modifier,
-//                        )
+                        trailingContent?.invoke(this)
+                        if (showViewOptionsButton) {
+                            val description = stringResource(R.string.view_options)
+                            ExpandableFaButton(
+                                title = R.string.view_options,
+                                iconStringRes = R.string.fa_sliders,
+                                onClick = onClickShowViewOptions,
+                                modifier = Modifier.semantics { contentDescription = description },
+                            )
+                        }
                     }
                 }
             }

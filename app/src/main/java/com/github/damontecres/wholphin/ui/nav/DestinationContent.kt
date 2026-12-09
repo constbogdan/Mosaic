@@ -391,6 +391,12 @@ fun DestinationContent(
                 .WatchlistPage(modifier)
         }
 
+        Destination.WatchlistV2 -> {
+            LaunchedEffect(Unit) { onClearBackdrop.invoke() }
+            com.github.damontecres.wholphin.ui.watchlist
+                .WatchlistV2Page(modifier, showLogos = preferences.appPreferences.interfacePreferences.showLogos)
+        }
+
         Destination.Fresh -> {
             com.github.damontecres.wholphin.ui.fresh
                 .FreshPage(modifier)
@@ -464,6 +470,7 @@ fun DestinationContent(
             DiscoverRequestGrid(
                 destination = destination,
                 showTitle = true,
+                showLogos = preferences.appPreferences.interfacePreferences.showLogos,
                 positionCallback = { _, _ -> },
                 modifier = modifier,
             )

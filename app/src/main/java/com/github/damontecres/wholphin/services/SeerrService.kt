@@ -577,6 +577,10 @@ class SeerrService
                 backDropUrl = createImageUrl(ImageType.BACKDROP, movie.backdropPath, movie.mediaInfo),
                 logoUrl = createImageUrl(ImageType.LOGO, null, movie.mediaInfo),
                 jellyfinItemId = movie.mediaInfo?.jellyfinId,
+                genreIds = movie.genreIds,
+                voteAverage = movie.voteAverage?.toDouble(),
+                voteCount = movie.voteCount,
+                popularity = movie.popularity?.toDouble(),
             )
 
         suspend fun createDiscoverItem(movie: MovieDetails): DiscoverItem =
@@ -611,6 +615,10 @@ class SeerrService
                 backDropUrl = createImageUrl(ImageType.BACKDROP, tv.backdropPath, tv.mediaInfo),
                 logoUrl = createImageUrl(ImageType.LOGO, null, tv.mediaInfo),
                 jellyfinItemId = tv.mediaInfo?.jellyfinId,
+                genreIds = tv.genreIds,
+                voteAverage = tv.voteAverage?.toDouble(),
+                voteCount = tv.voteCount,
+                popularity = tv.popularity?.toDouble(),
             )
 
         suspend fun createDiscoverItem(tv: TvDetails): DiscoverItem =

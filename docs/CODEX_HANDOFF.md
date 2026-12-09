@@ -31,6 +31,211 @@ not current instruction.
 
 ## Immediate continuity
 
+- 2026-12-09 release-visibility follow-up: the operator explicitly approved
+  exposing Watchlist V2 alongside the original Watchlist in `defaultRelease`.
+  The narrow candidate removes the two `BuildConfig.DEBUG` gates in drawer
+  membership and destination rendering; the existing Seerr-enhancement/session
+  eligibility remains unchanged. The accepted Phase 6C snapshot and Debug APK
+  below remain untouched. Focused release-variant JVM coverage passed 3/3;
+  a forced clean/no-build-cache Debug run passed 1,321/1,321 tests and assembled;
+  Fast and diff checks passed; and the actual minified `defaultRelease`
+  assembled successfully. A separate
+  debug-signed release-variant APK was used for authenticated emulator
+  acceptance R01–R08, all passed. It is not production-signed and cannot update
+  an installed production Mosaic with data retained. The operator accepted the
+  physical-TV gap for this specific release-visibility delta and explicitly
+  authorized cumulative Phases 1–6C Development publication. Hosted Full,
+  protected-main validation, signing and publication remain separate pipeline
+  outcomes; do not infer them from local acceptance. See the external
+  `WATCHLIST_V2_RELEASE_VISIBILITY_ACCEPTANCE.md` for artifact identities and
+  bounded validation evidence, and `MOSAIC_PHASE_1_TO_6C_PUBLICATION.md` for
+  publication identities. No upstream integration is authorized.
+
+- 2026-12-09 Phase 6C acceptance is operator-confirmed. Its original Mosaic
+  publication attempt stopped at a release-visibility mismatch. The initial physical-TV/Web run
+  passed 27/28; the corrected APK retest passed 7/7, so all 28 original
+  scenarios are accepted across two builds, not all independently rerun on the
+  final APK. Administrator/ordinary browser probes passed 20/20 membership
+  requests; both Collections catalogues returned 88 rows, with diagnostics
+  appropriately omitted for the ordinary user. These are operator-reported
+  results. The accepted Debug APK (1.0.129/129, SHA-256
+  `DA492E576B6B41D8E1205AE6E310CA1C3009EEDD4FD6A32D59660455DA5EB340`)
+  and complete 31-file candidate have separate, verified checkpoints in
+  `.codex-tmp/watchlist-v2-phase6c-accepted-20261209.*`; baseline and current
+  `origin/main` were both `f334a3dd` at that checkpoint. The original source
+  could not deliver the approved V2 in Development unchanged: `NavDrawerService` added V2 only for
+  `BuildConfig.DEBUG`, `DestinationContent` fell back to Home outside debug,
+  and protected-main CI assembles `defaultRelease` with `isDebuggable=false`.
+  Exposing V2 in release required a separate explicit decision, now given and
+  implemented in the separate follow-up above. Operator release-variant
+  emulator acceptance subsequently passed 8/8; publication was authorized.
+  The original
+  Watchlist remains present. Remaining live/API limitations and the unknown
+  earlier emulator ANR are recorded in the external Phase 6C closure report.
+
+- 2026-12-08 Phase 6C remains an uncommitted Mosaic candidate on top of the
+  accepted Phase 5 worktree. Seerr PR #75 published `custom-v1.0.61`; the operator
+  reports it deployed and reports **27/28** physical-TV/Web acceptance checks
+  passed (Watchlist 8/8, Quick Request 8/8, Collections 4/5, regressions 7/7).
+  The only failure is the ordinary-user dedicated Collections page, while Seerr
+  Web and individual Collection Details work. Published Seerr's ordinary-user
+  `/library/collections` response intentionally omits administrative diagnostics,
+  but Mosaic's embedded schema still required `discoveredCollections` and
+  `failedCollections`. A response-shaped regression produced
+  `MissingFieldException`, which the ViewModel maps to the generic unavailable
+  message. The minimal local correction makes those fields optional in the
+  embedded generated-client contract and treats absent failure diagnostics as
+  zero for the existing partial-warning presentation; no Seerr change or extra
+  permission is needed. The response-shaped fixture failed before correction;
+  after regeneration 13 focused tests passed. A forced full JVM/Debug assembly
+  run passed 1,318 tests in 110 suites, with zero failures/skips, and Fast and
+  diff checks passed. The corrected universal Debug APK remains version 1.0.129
+  (129), SHA-256 `DA492E576B6B41D8E1205AE6E310CA1C3009EEDD4FD6A32D59660455DA5EB340`;
+  it shares the previous debug signing certificate. It requires operator
+  physical-TV retest and is not accepted or published. The previous tested APK
+  was preserved before rebuilding. Current Mosaic `origin/main` still calls the
+  removed Watchlist membership route. Live membership API checks and the actual
+  running image digest/backup status remain separately evidenced gates. The initial emulator
+  ANR did not recur in the operator's physical acceptance run, but its original
+  cause remains unknown. See external `PHASE_6C_INTEGRATION_ACCEPTANCE.md` and
+  the Seerr/Mosaic Phase 6C reports for exact evidence and remaining checks.
+
+- 2026-12-07 Phase 5 acceptance closure: the operator reports Seerr `custom-v1.0.60` deployed and Seerr Web filtering working. Mosaic Phase 5 physical-TV acceptance passed Categories 6/6, Native Filter 12/12, combined filters/actions 9/9, navigation/presentation 8/8, and regression 5/5: **40/40, zero failures or unverified checklist items**. The earlier emulator `Watchlist unavailable` state did not recur; its cause is not established. The exact accepted Debug APK is `io.github.constbogdan.mosaic.debug` `1.0.129` (129), SHA-256 `337E33BDBB499D0B11AE445EC1F9F8B3C2C54379BD410A25A4447197FA266A85`. A recoverable pre-documentation 23-file Phase 5 snapshot is `.codex-tmp/watchlist-v2-phase5-accepted-20261207.tar.gz` under `C:\Projects\Wholphin\jellyfin` (SHA-256 `96942751B8CAD618BEEE95124FBB03D4EB3F0BC3C44CAD014D0BFFD9C3D7D2AD`), based on `f334a3dd`. Phase 1–4 acceptance is preserved. Mosaic remains uncommitted/unpublished; no Phase 6 work is authorized. The running NAS digest/backup status is not independently verified. Independent media-type API and clean-build Hilt evidence is in external `WATCHLIST_V2_PHASE_5_ACCEPTANCE_CLOSURE.md`; earlier pre-acceptance entries below are historical.
+
+- 2026-12-07 independent Hilt follow-up: clean `:app:testDefaultDebugUnitTest --no-build-cache` passed in disposable integrated-main and accepted-Phase-5 reconstructions (1,257/1,257, including 81/81 `BasicUiTests`; 1,312/1,312, including 93/93 `BasicUiTests`). The historical classpath failure did not recur; its root cause is not known and no Gradle/Hilt correction was made. Hosted clean Full remains a future Mosaic publication gate. Independent authenticated media-type API verification was not run because no reusable Seerr credential was available in the task environment; source/fixture coverage must not be relabeled as deployed API acceptance. See external closure report for exact clone/checkpoint evidence.
+
+- Historical pre-deployment checkpoint, 2026-12-07: Seerr PR #74 merged as `ff1c4029c523b2d3624a704fb754e0d8f768b9d2`; `custom-v1.0.60` and image digest `sha256:e8ecbc675946f0eab5da16c5c94db65edd326615420af65ec9cabc7ae8fc664a` were published. Hosted Downstream Validation, Docs Links and Cypress (successful third attempt) passed. At that checkpoint, NAS deployment/live Mosaic filtering were not yet verified. The later operator deployment and 40/40 physical-TV acceptance are recorded above. The Mosaic candidate remains uncommitted/unpublished; Debug APK `Mosaic-default-debug-1.0.129-129.apk` has SHA-256 `337E33BDBB499D0B11AE445EC1F9F8B3C2C54379BD410A25A4447197FA266A85`.
+
+- Historical pre-acceptance Phase 5B/5C validation checkpoint, 2026-12-07: the local JVM suite passed 1,312 tests; Fast validation and Debug assembly passed. The Debug APK was installed on the Android 16 emulator with app data retained. Emulator D-pad navigation opened the native Genres menu; one selection showed a checkmark and active count, its removal restored the unfiltered grid, and Back dismissed the menus. A filtered read against the older backend displayed Watchlist unavailable. That earlier checkpoint did not yet establish server integration or physical-TV acceptance; the later operator results above supersede the pending status without establishing the earlier failure's cause. The external Phase 5B/5C reports retain the exact evidence and APK hash.
+
+- 2026-12-07 Phase 5B/5C native Watchlist genre filtering is an **uncommitted local Mosaic candidate** layered on accepted Phase 4 and uncommitted Mosaic Phase 5A work. Recoverable Phase 5A snapshot: `C:\Projects\Wholphin\jellyfin\.codex-tmp\watchlist-v2-phase5a-snapshot-20261207`; Phase 4 snapshot remains separate. V2 alone reuses `DiscoverGridHeader`'s existing Genres multiselect and the shared `FilterOptionCache`, now keyed separately for lightweight localized `/genres/movie|tv` lists. Exact TMDb IDs are AND-ed server-side; optional media type is modeled but has no visible V2 control. The original Watchlist continues its legacy two-field preference encoding and does not apply V2 genre constraints. The Seerr backend/Web dependency has since been published in PR #74, but the client remains unpublished. See external `MOSAIC_WATCHLIST_NATIVE_FILTER_PHASE_5BC.md` for validation evidence and outstanding emulator/physical-TV checks.
+
+- 2026-12-05 Watchlist V2 is a **local-only, debug-gated native-first prototype**
+  in the isolated `feat/watchlist-v2-native-browser` worktree, based on main
+  `f334a3dd`. It extracts Discover's loading/poster-grid browser for direct use
+  by Discover and V2, while retaining the existing personal Watchlist
+  repository, session fencing, typed media keys, 20-item paging/prefetch and
+  ownership-aware Details resolver. The old Watchlist remains unchanged.
+  V2 introduces no page focus owner, page Back handler or new restoration epoch;
+  shared `CardGrid` and native loading/destination behavior own interaction.
+  Fast validation passed 1,297 JVM tests in 110 suites, formatting and diff
+  checks; Debug 1.0.129 assembled and installed on the existing emulator with
+  app data retained. The emulator remained at its saved Jellyfin Select Server
+  screen after selecting that server, so V2/Discover interaction and any
+  performance comparison are **not runtime-accepted**. Physical-TV acceptance
+  and the full W2.2 navigation checklist remain pending. See the external
+  `WATCHLIST_V2_NATIVE_FOUNDATION_PHASE_1.md` report before expanding scope.
+
+  2026-12-06 operator acceptance supersedes the earlier untested Phase 1 interaction
+  warning: initial loading/first focus, D-pad/drawer movement, absolute-first Back,
+  unavailable Details routing, exact card/deep-scroll restoration, repeated round
+  trips, collapsed drawer, paging parity and independent old/V2 scroll state passed
+  on emulator and physical TV. Owned Movie/Series Details, exceptional loading/error,
+  session switching and measured performance remain unverified. A copy of all 12
+  modified/untracked Phase 1 files is retained outside the active worktree at
+  `.codex-tmp/watchlist-v2-phase1-snapshot-20261206` before the Phase 2 edits.
+  Phase 2 reuses `DiscoverGridHeader` with opt-in Watchlist content slots and the
+  existing `DiscoverPosterGrid`; original Discover consumers leave those slots off.
+  The original Watchlist has no ordinary sort selector: its backend request is
+  fixed to `added_desc`. V2 alone exposes the four already supported server sort
+  values, with `added_desc` as default. The `WatchlistFilters` preference encoding
+  remains owned/watched only, so V2 sort does not alter original Watchlist state.
+  V2 View Options use a separate protobuf map keyed by the existing personal
+  owner identity, so neither original Watchlist nor native Library display
+  preferences are changed.
+  Phase 2 local validation: 48 `WatchlistRepositoryTest` and 90 `BasicUiTests`
+  passed; Fast changed-scope pre-commit and diff checks passed; Debug 1.0.129
+  assembled and was installed on the existing emulator with data retained.
+  Emulator checks reached the header by Up from a card, returned by Down,
+  opened/dismissed View Options, changed Owned membership and Title A-Z sort,
+  and restored the originating cards after owned Movie and Series Details.
+  Physical-TV Phase 2 acceptance is pending. Rapid filter changes, empty/error
+  states, column-change focus/paging, session switching, and measured G01
+  performance remain unverified. See external
+  `WATCHLIST_V2_NATIVE_HEADER_PHASE_2.md` for evidence and operator checklist.
+  The operator subsequently reported Phase 2 physical-TV acceptance of 39/40
+  checks (ribbon/focus 8/8, category/filter/sort 9/9, View Options 10/10,
+  Details/Back 8/9, existing-page regression 4/4), with zero failures.
+  The operator subsequently completed the last check: **40/40 physical-TV
+  checks passed**, including collapsed side-menu restoration and visible/hidden
+  ribbon restoration. Exceptional states, user switching and measured performance
+  remain open. The 17-file Phase 2 candidate was copied
+  to `.codex-tmp/watchlist-v2-phase2-snapshot-20261206` before Phase 3 edits.
+  Phase 3 is authorized to restore only the original Watchlist Random and card
+  actions. Native Library's Random return uses one saved clicked-Random bit and
+  its header `FocusRequester`; V2 uses the existing Watchlist ViewModel Random
+  identity lookup and the native Discover header's button focus requester,
+  without adding a grid restoration epoch or a new focus owner. The conditional
+  Back handler applies only while that asynchronous Random lookup is pending.
+  The original movie Quick Request host and shared Watchlist membership action
+  are reused; live membership mutation is not a test fixture.
+  Phase 3 final local validation: the formatter-adjusted candidate passed all
+  1,303 default-debug JVM tests in 110 suites (zero failures/skips), Fast
+  changed-scope pre-commit and diff checks, and Debug assembly. The universal
+  1.0.129/129 Debug APK was installed on `emulator-5554` with data retained.
+  D-pad Random opened an owned Series Details page and Android Back restored
+  the Random button exactly. An owned movie and TV long press opened the
+  existing membership dialog; Back dismissed it and restored the originating
+  card. An unowned movie long press opened the existing Quick Request quality
+  chooser; Back dismissed it and restored the card without submitting a live
+  request. The original emulator Owned filter was restored after this check.
+  No live membership change or request submission was made in emulator testing.
+  The operator subsequently accepted Phase 3 on physical TV: Random 6/6,
+  card actions 6/6, membership changes 4/4 and regressions 6/6, **22/22 total**,
+  zero observed failures. The operator explicitly verified final-result removal
+  and usable empty-state focus. Slow Random cancellation, exceptional loading/error
+  states, session switching and measured performance remain outstanding. A
+  recoverable copy of all 17 Phase 3 changed files is retained at
+  `.codex-tmp/watchlist-v2-phase3-snapshot-20261206` before Phase 4 edits. External reports:
+  `WATCHLIST_V2_NATIVE_ACTIONS_PHASE_3.md` and
+  `NATIVE_DETAILS_HEADER_AND_MEDIA_SUMMARY_INVESTIGATION.md` in
+  `C:\Projects\mosaic-diagnostics`. The second is read-only analysis and does
+  not authorize a selected-item header or Seerr change.
+
+  Phase 4 is now locally authorized (no commit/publication): Seerr Watchlist's
+  existing `includeArtwork=true` TMDb details call projects optional synopsis,
+  vote fields and validated fallback genres without writing the stored genre
+  column. The response remains additive and older servers omit those fields.
+  Mosaic's generated Watchlist model maps them into existing nullable
+  `DiscoverItem` fields; the optional selected header uses the existing
+  `HomePageHeader` above shared `CardGrid`, off by default. Discover Movies/Shows
+  receive separately scoped native View Options. No focus-time metadata call or
+  Rotten Tomatoes retrieval was added to this header. Seerr PR #73 published
+  this additive contract as `custom-v1.0.59`, merged at `404a8589`; the operator
+  confirms that release deployed and operational. The Mosaic worktree remains
+  unpublished and uncommitted.
+  The Phase 4 candidate passed 1,306 default-debug JVM tests in 110 suites,
+  zero failures/skips, and Debug assembly. Authenticated emulator inspection
+  confirmed the opt-in Watchlist V2 header, persisted View Options, and native
+  headers with existing synopsis for Discover Movies and Shows. Old/enriched/partial
+  contracts passed isolated tests. Emulator testing caught and corrected a dropped V2
+  `showDetails` save value. It also exposed one initial title/focus mismatch
+  after enabling the header; the selected index no longer resets when paging
+  replaces the list, and a focused regression test covers that replacement.
+  Subsequent D-pad checks matched title and focused card; a causal runtime
+  trace for the initial mismatch was not captured. The operator passed Phase 4
+  physical-TV presentation/interaction 25/25 and deployed-Seerr integration 5/5:
+  30/30 total, zero observed failures. Exceptional states, session switching and
+  measured performance remain unverified. A recoverable copy of all 20 Phase 4
+  changed/untracked files is at `.codex-tmp/watchlist-v2-phase4-snapshot-20261207`.
+  Phase 5A adds Documentary to V2 only using the existing Watchlist category,
+  generated-client, and ribbon paths. The operator approved simplifying the
+  Seerr contract: all consumers' Movies/Shows exclude genres 16 and 99; the
+  original Mosaic Watchlist retains its four-button presentation, but its
+  Movies/Shows result membership changes accordingly. No Documentary opt-in or
+  capability flag remains. On the simplified source, the standard non-clean
+  default-debug JVM run passed 1,307 tests in 110 suites with no diagnostic
+  init script, and Fast changed-scope validation and Debug assembly passed.
+  A prior clean-build run of the superseded candidate failed before all 93
+  `BasicUiTests` assertions because generated Hilt classes were omitted from
+  its test runtime classpath; that clean-build issue has not been independently
+  retired by this non-clean pass. The current universal Debug 1.0.129/129 APK
+  is available for operator review, but has not been installed on physical TV.
+  The earlier emulator observation against old deployed Seerr does not validate
+  the simplified Phase 5A contract. See the external Phase 5A reports for the
+  APK hash, exact validation and pending enhanced-backend/physical-TV acceptance.
+  No Mosaic publication or original replacement.
+
 - Subtitle issue reporting is an **operator-accepted Development publication candidate** on
   `feat/subtitle-issue-reporting`. The approved product direction supersedes the
   earlier Jellyfin Bearer transport: Mosaic now targets ordinary Seerr-authenticated

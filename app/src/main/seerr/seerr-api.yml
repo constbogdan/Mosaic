@@ -96,13 +96,34 @@ components:
         tmdbId: { type: integer, minimum: 1 }
         mediaType: { type: string }
         title: { type: string }
-    PersonalWatchlistMembership:
+    MediaMembershipResult:
       type: object
-      required: [tmdbId, mediaType, onWatchlist]
+      required: [tmdbId, mediaType, membership]
       properties:
         tmdbId: { type: integer, minimum: 1 }
-        mediaType: { type: string }
-        onWatchlist: { type: boolean }
+        mediaType: { type: string, enum: [movie, tv] }
+        membership:
+          type: object
+          properties:
+            watchlist: { type: string, enum: [member, absent, unknown] }
+            fresh: { type: string, enum: [member, absent, unknown] }
+            leavingSoon: { type: string, enum: [member, absent, unknown] }
+            collections:
+              type: object
+              required: [state]
+              properties:
+                state: { type: string, enum: [member, absent, unknown] }
+                collectionIds:
+                  type: array
+                  items: { type: integer }
+    MediaMembershipResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MediaMembershipResult'
     PersonalWatchlistEntry:
       type: object
       required: [tmdbId, mediaType, title, createdAt]
@@ -115,6 +136,11 @@ components:
           type: array
           nullable: true
           items: { type: integer }
+        overview: { type: string, nullable: true }
+        voteAverage: { type: number, nullable: true }
+        voteCount: { type: integer, nullable: true }
+        media:
+          $ref: '#/components/schemas/MediaInfo'
         artwork:
           type: object
           nullable: true
@@ -2173,7 +2199,7 @@ components:
           enum: [complete, incomplete, unknown]
     LibraryCollectionsResponse:
       type: object
-      required: [pageInfo, results, status, stale, discoveredCollections, failedCollections, refreshedAt]
+      required: [pageInfo, results, status, stale]
       properties:
         pageInfo:
           type: object
@@ -5093,6 +5119,19 @@ paths:
             type: integer
             example: 1
             default: 1
+        - in: query
+          name: mediaType
+          description: Optional local-only media-type constraint; unsupported for Plex Watchlists.
+          schema:
+            type: string
+            enum: [movie, tv]
+        - in: query
+          name: genre
+          description: Optional comma-separated positive TMDb genre IDs; all selected IDs must match. Unsupported for Plex Watchlists.
+          allowReserved: true
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*(,[1-9][0-9]*){0,31}$'
       responses:
         '200':
           description: Watchlist data returned
@@ -6444,6 +6483,17 @@ paths:
           name: category
           schema: { type: string, default: all }
         - in: query
+          name: mediaType
+          description: Optional independent local media-type constraint.
+          schema: { type: string, enum: [movie, tv] }
+        - in: query
+          name: genre
+          description: Optional comma-separated positive TMDb genre IDs with AND semantics.
+          allowReserved: true
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*(,[1-9][0-9]*){0,31}$'
+        - in: query
           name: sort
           schema: { type: string, default: added_desc }
         - in: query
@@ -6468,16 +6518,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PersonalWatchlistPage'
-  /watchlist/membership:
+  /media/membership:
     get:
-      operationId: watchlistMembership
-      summary: Authoritative typed membership for the authenticated user only.
-      tags: [watchlist]
+      operationId: mediaMembership
+      summary: Selected membership dimensions for typed media identities.
+      tags: [media]
       parameters:
         - in: query
           name: items
           required: true
           description: Between 1 and 100 comma-separated movie:ID or tv:ID identities.
+          schema: { type: string }
+        - in: query
+          name: types
+          required: true
+          description: Comma-separated watchlist, fresh, leavingSoon or collections dimensions.
           schema: { type: string }
       responses:
         '200':
@@ -6485,13 +6540,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [results]
-                properties:
-                  results:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/PersonalWatchlistMembership'
+                $ref: '#/components/schemas/MediaMembershipResponse'
   /request:
     get:
       summary: Get all requests

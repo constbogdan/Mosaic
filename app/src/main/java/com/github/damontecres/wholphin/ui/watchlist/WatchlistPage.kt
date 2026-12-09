@@ -53,6 +53,7 @@ import com.github.damontecres.wholphin.data.model.WatchlistEntry
 import com.github.damontecres.wholphin.data.model.WatchlistFilter
 import com.github.damontecres.wholphin.data.model.WatchlistMembership
 import com.github.damontecres.wholphin.preferences.AppPreference
+import com.github.damontecres.wholphin.services.WatchlistSnapshot
 import com.github.damontecres.wholphin.ui.AppColors
 import com.github.damontecres.wholphin.ui.cards.DiscoverItemCard
 import com.github.damontecres.wholphin.ui.components.DialogItem
@@ -74,7 +75,7 @@ internal fun watchlistFilterIconColor(selection: WatchlistFilter): Color =
         WatchlistFilter.NO -> AppColors.Discover.Red
     }
 
-private val watchlistPresentationOptions =
+internal val watchlistPresentationOptions =
     listOf<AppPreference<ViewOptions, out Any?>>(
         ViewOptions.ViewOptionsColumns,
         ViewOptions.ViewOptionsSpacing,
@@ -83,21 +84,25 @@ private val watchlistPresentationOptions =
         ViewOptions.ViewOptionsReset,
     )
 
-private fun WatchlistCategory.icon() =
+internal fun WatchlistCategory.icon() =
     when (this) {
         WatchlistCategory.ALL -> R.string.fa_list_ul
         WatchlistCategory.MOVIES -> R.string.fa_film
         WatchlistCategory.SHOWS -> R.string.fa_tv
         WatchlistCategory.ANIMATION -> R.string.fa_images
+        WatchlistCategory.DOCUMENTARY -> R.string.fa_file_video
     }
 
-private fun WatchlistCategory.title() =
+internal fun WatchlistCategory.title() =
     when (this) {
         WatchlistCategory.ALL -> R.string.watchlist_all
         WatchlistCategory.MOVIES -> R.string.watchlist_movies
         WatchlistCategory.SHOWS -> R.string.watchlist_shows
         WatchlistCategory.ANIMATION -> R.string.watchlist_animation
+        WatchlistCategory.DOCUMENTARY -> R.string.fresh_documentary
     }
+
+private val originalWatchlistCategories = WatchlistCategory.entries.filter { it != WatchlistCategory.DOCUMENTARY }
 
 @Composable
 fun WatchlistPage(
@@ -114,7 +119,7 @@ fun WatchlistPage(
     var requestCategoryFocus by remember(state.owner) { mutableStateOf(false) }
     var restoreViewOptionsFocus by remember(state.owner) { mutableStateOf(false) }
     var showViewOptions by remember(state.owner) { mutableStateOf(false) }
-    val categoryFocusRequesters = remember(state.owner) { WatchlistCategory.entries.associateWith { FocusRequester() } }
+    val categoryFocusRequesters = remember(state.owner) { originalWatchlistCategories.associateWith { FocusRequester() } }
     val gridFocusRequester = remember(state.owner, state.category, state.filters) { FocusRequester() }
     val randomFocusRequester = remember(state.owner) { FocusRequester() }
     val viewOptionsFocusRequester = remember(state.owner) { FocusRequester() }
@@ -209,7 +214,7 @@ fun WatchlistPage(
                                     state.entries.isNotEmpty() && gridFocusRequester.tryRequestFocus()
                             },
                 ) {
-                    WatchlistCategory.entries.forEach { category ->
+                    originalWatchlistCategories.forEach { category ->
                         val description = stringResource(category.title())
                         ExpandableFaButton(
                             title = category.title(),
@@ -358,25 +363,36 @@ fun WatchlistPage(
         )
     }
     menu?.let { entry ->
-        val currentMembership = membership.membership[entry.key] ?: WatchlistMembership.UNKNOWN
-        val add = currentMembership == WatchlistMembership.NOT_MEMBER
-        DialogPopup(
-            showDialog = true,
-            title = entry.title,
-            waitToLoad = true,
-            onDismissRequest = { menu = null },
-            dialogItems =
-                listOf(
-                    DialogItem(
-                        headlineContent = { Text(stringResource(if (add) R.string.watchlist_add else R.string.watchlist_remove)) },
-                        leadingContent = { Icon(Icons.Default.Delete, null) },
-                        enabled = entry.key !in membership.busy && currentMembership != WatchlistMembership.UNKNOWN,
-                        onClick = {
-                            menu = null
-                            viewModel.changeMembership(entry, add)
-                        },
-                    ),
-                ),
-        )
+        WatchlistMembershipDialog(entry, membership, onDismiss = { menu = null }, onChange = viewModel::changeMembership)
     }
+}
+
+/** Existing Watchlist action surface shared with the native-first V2 browser. */
+@Composable
+internal fun WatchlistMembershipDialog(
+    entry: WatchlistEntry,
+    membership: WatchlistSnapshot,
+    onDismiss: () -> Unit,
+    onChange: (WatchlistEntry, Boolean) -> Unit,
+) {
+    val currentMembership = membership.membership[entry.key] ?: WatchlistMembership.UNKNOWN
+    val add = currentMembership == WatchlistMembership.NOT_MEMBER
+    DialogPopup(
+        showDialog = true,
+        title = entry.title,
+        waitToLoad = true,
+        onDismissRequest = onDismiss,
+        dialogItems =
+            listOf(
+                DialogItem(
+                    headlineContent = { Text(stringResource(if (add) R.string.watchlist_add else R.string.watchlist_remove)) },
+                    leadingContent = { Icon(Icons.Default.Delete, null) },
+                    enabled = entry.key !in membership.busy && currentMembership != WatchlistMembership.UNKNOWN,
+                    onClick = {
+                        onDismiss()
+                        onChange(entry, add)
+                    },
+                ),
+            ),
+    )
 }
