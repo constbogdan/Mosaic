@@ -27,12 +27,11 @@ The final acceptance confirmed T0-1, T0-2, T0-3.0, and T0-3 remain complete and 
 operation retains PR-only integration, authoritative hosted validation, exact-tree protected-main
 reuse, independent Development eligibility, isolated signing, exact-byte Stable promotion,
 Hold-plus-forward-fix recovery, Mosaic-only downstream authentication, and human authority over
-upstream REVIEW/conflict Drafts.
+upstream integration.
 
 Live read-only verification at closure found the protected repository settings, required
 `Full validation`, Environments, configured Sync Bot credential names, and merge-commit-only model
-intact. Recent PR/main CI and scheduled upstream operation were green. Existing upstream Draft PR
-#58 is an authenticated human-review waiting state under the accepted model, not a baseline defect.
+intact at the historical closure. Subsequent Stage 1 work retires the managed upstream mechanism.
 External settings remain manually administered; future UI/device validation, Wiki publication,
 cross-repository standardization, and the feature backlog are non-blocking future responsibilities.
 
@@ -183,7 +182,8 @@ Downloads, Discover, Watchlist, Collections, and Suggestions. See
 - Protected PR-only integration with authoritative hosted validation and exact-tree main reuse.
 - Automatic change-aware Development Build → isolated Sign → Publish.
 - Zero-input exact-byte Stable Promotion and emergency Hold/forward-fix policy.
-- Ownership-aware hosted upstream synchronization with human-controlled REVIEW/conflict resolution.
+- Managed upstream synchronization is retired in the Stage 1 maintenance candidate;
+  ordinary Git incorporation and human semantic review are described in [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
 - Permanent Mosaic repository, package, signer, updater, asset, URI, and presentation identity.
 - Android TV Home acquisition presentation, season-scoped state, and contextual integrity foundation.
 

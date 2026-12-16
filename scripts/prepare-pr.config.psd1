@@ -6,7 +6,6 @@
     ExpectedUpstreamRepositories = @('damontecres/Wholphin')
     ValidationScript = 'scripts/validate-local.ps1'
     PullRequestTemplate = '.github/pull_request_template.md'
-    UpstreamSyncBranchPattern = 'chore/sync-upstream-*'
     AutoMergeMethod = 'merge'
 
     HighRiskPatterns = @(
@@ -29,7 +28,6 @@
         'scripts/validate-local.ps1'
         'scripts/mosaic_validation_policy.py'
         'scripts/mosaic_output.ps1'
-        'scripts/sync-upstream.ps1'
         'scripts/prepare-pr.ps1'
         'scripts/prepare-pr.config.psd1'
         'docs/AGENTS.md'

@@ -47,7 +47,6 @@ jobs:
         id: pr-validation
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          FORCE_FULL: ${{ startsWith(github.head_ref, 'chore/sync-upstream-') }}
         run: |
           policy_args=(
             --repo-root "$GITHUB_WORKSPACE"
@@ -55,8 +54,6 @@ jobs:
             --head "$GITHUB_SHA"
             --github-output "$GITHUB_OUTPUT"
           )
-          [[ "$FORCE_FULL" == 'true' ]] && policy_args+=(--force-full)
-
           trusted_policy="$RUNNER_TEMP/mosaic-validation-policy"
           mkdir -p "$trusted_policy"
           if git cat-file -e "$BASE_SHA:scripts/mosaic_validation_policy.py"; then
@@ -331,7 +328,7 @@ jobs:
               ('The selected checks completed successfully.' if passed
                else 'One or more required checks did not complete successfully.'),
               '',
-              ('Required CI is green. Eligible ordinary PRs merge through native auto-merge after all protections succeed; Draft and upstream-review PRs remain human-controlled.' if passed
+              ('Required CI is green. Eligible ordinary PRs merge through native auto-merge after all protections succeed; Draft PRs remain human-controlled.' if passed
                else 'Inspect the failed check, correct the problem, and rerun validation.'),
               '',
               '### Results',

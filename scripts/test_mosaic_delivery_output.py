@@ -10,7 +10,6 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-import hosted_upstream as upstream
 import mosaic_delivery_output as output
 import mosaic_development_release as development
 import mosaic_signing_exercise as transport
@@ -29,7 +28,6 @@ class DeliveryOutputTests(unittest.TestCase):
             'mosaic-signing-exercise.yml',
             'mosaic-stable-promotion.yml',
             'hold-release.yml',
-            'upstream-sync.yml',
         )
         for name in workflows:
             text = (root / '.github/workflows' / name).read_text(encoding='utf-8-sig')
@@ -87,7 +85,6 @@ class DeliveryOutputTests(unittest.TestCase):
         resolver = (ROOT / 'app/src/main/java/com/github/damontecres/wholphin/services/UpdateSourceResolver.kt').read_text(encoding='utf-8')
         resources = (ROOT / 'app/src/main/res/values/strings.xml').read_text(encoding='utf-8')
         reuse = (ROOT / 'scripts/mosaic_validation_reuse.py').read_text(encoding='utf-8')
-        upstream = (ROOT / 'scripts/hosted_upstream.py').read_text(encoding='utf-8')
 
         self.assertIn('applicationId = "io.github.constbogdan.mosaic"', gradle)
         self.assertIn('"Mosaic-${variant.flavorName}', gradle)
@@ -100,7 +97,6 @@ class DeliveryOutputTests(unittest.TestCase):
         self.assertIn('constbogdan/Mosaic/releases/latest', resolver)
         self.assertNotIn('constbogdan/Wholphin/releases', resolver)
         self.assertIn('f"wholphin-{CONTRACT}', reuse)
-        self.assertIn('wholphin-upstream-', upstream)
 
         self.assertIn('android:banner="@mipmap/ic_banner"', manifest)
         self.assertIn('android.intent.category.LEANBACK_LAUNCHER', manifest)
@@ -271,29 +267,6 @@ class DeliveryOutputTests(unittest.TestCase):
         self.assertLess(summary.index('This change does not affect the application.'),
                         summary.index('Release relevance:'))
 
-    def test_sync_heading_distinguishes_conflict_and_operational_failure_without_changing_json(self):
-        for outcome, conflict, error, label in [('no_delta', False, False, 'No upstream changes'),
-                                               ('ready', False, False, '0 upstream changes · none require attention'),
-                                               ('blocked', True, False, '0 upstream changes · review required'),
-                                               ('blocked', False, True, 'Upstream publication failed')]:
-            record = dict(outcome=outcome, textual_conflicts=conflict, reason='<untrusted>')
-            before = copy.deepcopy(record)
-            summary = upstream.upstream_summary(record, publication=True, operation_error=error)
-            self.assertTrue(summary.startswith('## ' + label))
-            if outcome == 'blocked' or error:
-                self.assertIn('&lt;untrusted&gt;', summary)
-            else:
-                operator_text = summary.split('<summary>Technical details</summary>', maxsplit=1)[0]
-                self.assertNotIn('&lt;untrusted&gt;', operator_text)
-            self.assertNotIn('<untrusted>', summary)
-            self.assertIn('<summary>Operator navigation</summary>', summary)
-            self.assertIn('<summary>Technical details</summary>', summary)
-            self.assertEqual(before, record)
-        with patch.object(upstream.subprocess, 'run', return_value=Mock(returncode=1)):
-            with self.assertRaises(upstream.OperationError) as error:
-                upstream.command(['gh', 'api'])
-        self.assertIsInstance(error.exception, upstream.Blocked)
-
     def test_mapping_is_exact_existing_output_with_source_and_digest(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -323,12 +296,11 @@ class DeliveryOutputTests(unittest.TestCase):
         workflows = ROOT / '.github/workflows'
         self.assertEqual(
             {'ci.yml', 'hold-release.yml', 'mosaic-signing-exercise.yml',
-             'mosaic-stable-promotion.yml', 'upstream-sync.yml'},
+             'mosaic-stable-promotion.yml'},
             {path.name for path in workflows.glob('*.yml')},
         )
         expected = {'mosaic-stable-promotion.yml': 'Stable Promotion',
-                    'mosaic-signing-exercise.yml': 'Signing Diagnostic',
-                    'upstream-sync.yml': 'Upstream Synchronization'}
+                    'mosaic-signing-exercise.yml': 'Signing Diagnostic'}
         for file, name in expected.items():
             source = (ROOT / '.github/workflows' / file).read_text(encoding='utf-8')
             self.assertEqual('name: ' + name, source.splitlines()[0])
@@ -407,9 +379,7 @@ class DeliveryOutputTests(unittest.TestCase):
         self.assertEqual('run-name: Stable Promotion', stable.splitlines()[1])
         signing = (ROOT / '.github/workflows/mosaic-signing-exercise.yml').read_text(encoding='utf-8')
         self.assertEqual('run-name: Signing Diagnostic', signing.splitlines()[1])
-        upstream_workflow = (ROOT / '.github/workflows/upstream-sync.yml').read_text(encoding='utf-8')
-        self.assertIn("github.event_name == 'schedule' && 'Scheduled' || 'Manual'",
-                      upstream_workflow.split('\non:\n', 1)[0])
+        self.assertFalse((ROOT / '.github/workflows/upstream-sync.yml').exists())
 
     def test_mapping_workflow_is_conditional_separate_and_never_rebuilds(self):
         ci = (ROOT / development.CI_WORKFLOW).read_text(encoding='utf-8')

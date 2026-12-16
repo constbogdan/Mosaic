@@ -75,10 +75,7 @@ class ValidationPolicyTest(unittest.TestCase):
             ("scripts/test_mosaic_change_classification.py", ["test_mosaic_change_classification.py"]),
             ("scripts/mosaic_validation_policy.py", ["test_mosaic_validation_policy.py"]),
             ("scripts/mosaic_repository.py", ["test_mosaic_repository.py"]),
-            ("scripts/resolve_upstream.py", ["test_resolve_upstream.py"]),
             ("scripts/test_prepare_pr.py", []),
-            ("scripts/hosted_upstream.py", []),
-            ("scripts/test_hosted_upstream.py", []),
             ("scripts/tooling_test_support.py", []),
         )
         for path, expected in cases:
@@ -106,21 +103,7 @@ class ValidationPolicyTest(unittest.TestCase):
         self.assertEqual(policy.FULL, plan["validationMode"])
         self.assertEqual("test_mosaic_repository.py", plan["offlineTestPattern"])
 
-    def test_upstream_automation_uses_explicit_release_and_offline_boundaries(self):
-        ownership = policy.plan_paths(["scripts/upstream_ownership_policy.json"])
-        self.assertEqual("tooling-only", ownership["releaseRelevance"])
-        self.assertEqual("high", ownership["validationRisk"])
-        self.assertFalse(ownership["releaseRequired"])
-        self.assertEqual(policy.FULL, ownership["validationMode"])
-        self.assertEqual("test_hosted_upstream.py", ownership["offlineTestPattern"])
-
-        resolver = policy.plan_paths(["scripts/resolve_upstream.py"])
-        self.assertEqual("tooling-only", resolver["releaseRelevance"])
-        self.assertEqual("high", resolver["validationRisk"])
-        self.assertFalse(resolver["releaseRequired"])
-        self.assertEqual(policy.NON_ANDROID, resolver["validationMode"])
-        self.assertEqual("test_resolve_upstream.py", resolver["offlineTestPattern"])
-
+    def test_offline_runner_and_validation_reuse_boundaries(self):
         runner = policy.plan_paths(["scripts/run_offline_tests.py"])
         self.assertEqual("tooling-only", runner["releaseRelevance"])
         self.assertEqual("high", runner["validationRisk"])
@@ -381,7 +364,7 @@ class ValidationIntegrationContractTest(unittest.TestCase):
             self.assertIn(contract, workflow)
         self.assertNotIn("Confirm this required job is green", workflow)
         self.assertIn("Eligible ordinary PRs merge through native auto-merge", workflow)
-        self.assertIn("Draft and upstream-review PRs remain human-controlled", workflow)
+        self.assertIn("Draft PRs remain human-controlled", workflow)
 
     def test_fast_standard_full_and_prepare_pr_contracts(self):
         validator = (ROOT / "scripts/validate-local.ps1").read_text()
@@ -410,7 +393,7 @@ class ValidationIntegrationContractTest(unittest.TestCase):
         self.assertNotIn("$levels = if ($isUpstreamSync)", prepare)
         self.assertNotIn("if ($policy.validationMode -eq 'full')", prepare)
         self.assertNotIn("validationResults", prepare)
-        self.assertIn("Upstream-sync preparation requires meaningful focused JVM test patterns", prepare)
+        self.assertNotIn("UpstreamSyncBranchPattern", prepare)
         self.assertIn("authoritative validation is running on GitHub.", prepare)
         self.assertIn("Join-Path $runDirectory 'prepare-pr.log'", prepare)
         self.assertNotIn("Join-Path $repoRoot 'prepare-pr.log'", prepare)
@@ -419,7 +402,6 @@ class ValidationIntegrationContractTest(unittest.TestCase):
             "Get-StagedSnapshotHash",
             "HEAD^{tree}",
             "publication would require a force push",
-            "Expected exactly one existing Draft PR for the preserved upstream merge",
         ):
             self.assertIn(safety_boundary, prepare)
         self.assertIn("'.vscode/*'", prepare_config)
@@ -464,7 +446,6 @@ class ValidationIntegrationContractTest(unittest.TestCase):
         self.assertEqual(
             {
                 "Mosaic: Prepare PR",
-                "Mosaic: Resolve Upstream",
                 "Mosaic: Classify Changes",
                 "Mosaic: Validate Fast",
                 "Mosaic: Validate Standard",
@@ -473,7 +454,6 @@ class ValidationIntegrationContractTest(unittest.TestCase):
             set(labels),
         )
         self.assertEqual(".\\scripts\\prepare-pr.ps1", labels["Mosaic: Prepare PR"])
-        self.assertEqual(".\\scripts\\resolve-upstream.ps1", labels["Mosaic: Resolve Upstream"])
         classify = labels["Mosaic: Classify Changes"]
         self.assertIn("mosaic_validation_policy.py", classify)
         self.assertIn("--base origin/main --head HEAD --include-working-tree", classify)

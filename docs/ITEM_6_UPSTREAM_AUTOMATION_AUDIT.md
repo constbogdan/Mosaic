@@ -1,5 +1,8 @@
 # Item 6 upstream automation audit
 
+> Historical synchronization mechanism retired in Stage 1. References below to
+> its policy, workflow and resolver describe the former implementation.
+
 > Historical audit: the Mosaic Development Release and Development Recovery workflows inventoried
 > below were later removed after native failed-job rerun replaced their remaining responsibilities.
 > T0-1 CP2 subsequently removed the guarded inherited `main.yml` and `release.yml` workflows as

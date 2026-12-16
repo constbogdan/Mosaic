@@ -1,6 +1,6 @@
 # Safe pull-request preparation
 
-`scripts/prepare-pr.ps1` is Mosaic's publication command. Codex and repository tooling must not invoke it merely because work appears complete. Running it, or explicitly instructing Codex to run it, is the user's **READY TO PUBLISH** decision. For an ordinary non-Draft PR, that authorization also asks GitHub to merge the exact published head automatically after repository protection succeeds. Upstream attention Drafts retain a separate human **READY TO MERGE** decision.
+`scripts/prepare-pr.ps1` is Mosaic's publication command. Codex and repository tooling must not invoke it merely because work appears complete. Running it, or explicitly instructing Codex to run it, is the user's **READY TO PUBLISH** decision. For an ordinary non-Draft PR, that authorization also asks GitHub to merge the exact published head automatically after repository protection succeeds.
 
 Prepare-pr accepts exactly `constbogdan/Mosaic` as `origin`. Lookalikes, different owners, forks,
 the retired pre-rename identity, malformed identities, and casing variants are refused. Every `gh`
@@ -42,12 +42,6 @@ Full remains available as an explicit diagnostic or on-demand regression command
 ``` powershell
 .\scripts\prepare-pr.ps1 -Level Full
 ```
-
-Resolved upstream-sync branches still require meaningful explicitly derived JVM filters before publication. Prepare-pr runs that focused Fast feedback once; the upstream PR is forced through authoritative hosted Full. It does not repeat the former local Standard-then-Full sequence.
-
-The committed-only shortcut does not bypass native upstream safeguards. A clean upstream-sync
-branch must use the existing preserved-merge identity arguments; it continues through focused local
-feedback and the parent/tree/Draft checks instead of taking the ordinary committed-only skips.
 
 ## Authority and safety boundaries
 
@@ -91,7 +85,7 @@ The advanced phase/state interface does not define normal usage and is not a cus
 
 ## Local checks and autofixes
 
-Prepare-pr uses the shared classifier only to select useful local Fast feedback. It does not claim that feedback is the authoritative PR policy and does not fall back to all offline tests or Android Full merely because local mapping is incomplete. Explicit meaningful filters are supported and required for resolved upstream candidates. Local checks run before real staging and are bound to a read-only, Git-filter-aware identity of each intended working entry, including mode, object type, object ID, and deletion state.
+Prepare-pr uses the shared classifier only to select useful local Fast feedback. It does not claim that feedback is the authoritative PR policy and does not fall back to all offline tests or Android Full merely because local mapping is incomplete. Explicit meaningful filters are supported. Local checks run before real staging and are bound to a read-only, Git-filter-aware identity of each intended working entry, including mode, object type, object ID, and deletion state.
 
 Selected pre-commit hooks may apply autofixes. The normal Fast path uses changed-scope checks; explicit Full uses the repository-wide baseline and complete local graph. If any local check changes a file, prepare-pr stops without staging, reports the dirty paths, and requires review followed by a new Audit/Validate pass. Formatter changes are never silently included.
 
@@ -141,18 +135,6 @@ Merge-commit mode preserves the normal two-parent final-main shape used by exact
 GitHub still waits for branch protection and `CI / Full validation`; if the base moves or final tree
 cannot be authenticated, protected main retains its complete fail-safe validation fallback.
 
-Preserved upstream REVIEW/conflict publication is deliberately excluded. Prepare-pr reauthenticates
-and updates the same Draft but neither enables auto-merge nor changes Draft readiness. Human semantic
-review and merge/reject authority remain mandatory for that path.
-
-An upstream Draft reconciled after unrelated `main` movement uses the separate
-`-PreserveReconciledUpstreamMerge` contract. It requires exact original candidate, pre-publication
-remote Draft head, current main, reconciliation commit, final upstream parents, and reviewed final
-tree identities. The reconciliation is either exact `[Draft head, current main]` or current main is
-already contained by the Draft head; the final merge remains exact `[reconciliation, recorded
-upstream]`. Main/head drift refuses before the same no-force fast-forward push, and the Draft remains
-excluded from auto-merge.
-
 Public fork PRs are also outside prepare-pr's auto-merge authority. The script requires an exact
 downstream-owned PR head, so a foreign/fork head cannot pass authentication and Mosaic automation
 does not arm it. A contributor without repository write permission cannot independently enable
@@ -181,6 +163,6 @@ Other downstream repositories should reuse this UX and safety contract, not Mosa
 
 ## Current boundary
 
-Prepare-pr owns repository/worktree safety, complete-scope audit, cheap local feedback, exact staging, actionable Git diagnostics, Git index/tree identity, safe ordinary push, exact PR/head authentication, and the native auto-merge request through `gh`. Authoritative validation, durable PR status, protection enforcement, merge execution, notifications, and post-publication recovery belong to GitHub. Upstream Draft review and merge/reject remain human-owned.
+Prepare-pr owns repository/worktree safety, complete-scope audit, cheap local feedback, exact staging, actionable Git diagnostics, Git index/tree identity, safe ordinary push, exact PR/head authentication, and the native auto-merge request through `gh`. Authoritative validation, durable PR status, protection enforcement, merge execution, notifications, and post-publication recovery belong to GitHub.
 
-Keep this adapter thin and autonomous after authorization, using `gh` as the standard GitHub interface. Hosted clean upstream candidates do not call prepare-pr; resolved Draft candidates use it only for the focused semantic check and exact native-merge publication boundary. The normal flow is implementation, optional focused local feedback, prepare-pr, then authoritative GitHub PR validation. Full remains an explicit diagnostic/on-demand command.
+Keep this adapter thin and autonomous after authorization, using `gh` as the standard GitHub interface. The normal flow is implementation, optional focused local feedback, prepare-pr, then authoritative GitHub PR validation. Full remains an explicit diagnostic/on-demand command.

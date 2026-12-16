@@ -2,6 +2,11 @@
 
 ## Current checkpoint
 
+Stage 1 retirement of managed upstream synchronization is prepared locally.
+Current upstream guidance is [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md); older resolver,
+managed-episode and handoff descriptions below are historical evidence, not
+operating instructions. Publication remains subject to explicit approval.
+
 **Baseline T0 is complete.** T0-1, T0-2, T0-3.0, and T0-3 have passed their accepted closure
 criteria. Resume evidence-driven Mosaic product development from the canonical roadmap; do not
 reopen completed infrastructure programs without new concrete evidence.
@@ -600,9 +605,8 @@ not current instruction.
 
 - Public guidance is versioned in the repository. Optional Wiki publication remains a separate
   operator action and cannot replace engineering authority.
-- Current upstream Draft PR #106 is the human-controlled same-episode candidate. Reused-Draft
-  reconciliation requires fresh exact-main hosted evidence and preserves the Draft remote head
-  until the reviewed two-layer merge is ready; do not close, rewrite, or force-update it.
+- Historical upstream Draft PR #106 was a human-controlled managed candidate at the time of that
+  record. Current GitHub state must be verified independently.
 
 ## Non-obvious invariants and negative knowledge
 
@@ -1035,28 +1039,15 @@ not current instruction.
   retain loaded rows and Acquiring instead of resetting the entire state. Ordinary rows reset on
   invalid context or user/server changes, including a reused user UUID on another server.
   Acquiring still follows its authoritative provider's session clearing, not Home's row lifecycle.
-  See the [PR #111 resolution decision](UPSTREAM_RESOLUTION_DECISIONS.md).
-- A newer `waiting_on_existing_pr` observation is not the older Draft's episode. The resolver can
-  bind its exact blocker identity to independently verified original blocked-context evidence and
-  current main, but must still resolve only the original upstream target. Missing fresh hosted
-  proof or mismatched identity remains a refusal; see [Upstream integration](UPSTREAM_SYNC.md).
-- Resolver dependency scope is deliberately limited to the existing request-dialog caller, its
-  private permission producer, and the next Mosaic Room export, proved from immutable authenticated
-  sources. Caller permission alone cannot satisfy a required dialog argument when its state lives
-  in a private ViewModel repository. The producer exception admits only the upstream-equivalent
-  fail-closed standard-TV flow addition, not other edits in that file. Use the remaining native
-  range, not the original episode's full backlog, to justify a producer change: otherwise already
-  accepted Stage B/C work could incorrectly authorize a new adaptation. This does not grant an
-  editable handoff, neighboring source, or arbitrary schema export any publication authority.
+  See the [historical PR #111 resolution decision](https://github.com/constbogdan/Mosaic/blob/abc76b32512e9b6040fd6f5552f017af753522a8/docs/UPSTREAM_RESOLUTION_DECISIONS.md).
+- Request-dialog permission depends on its private ViewModel repository; preserve fail-closed
+  behavior and inspect both producer and caller when adapting related upstream changes.
 - Local Fast feedback is not hosted validation authority. Every PR receives complete offline
   tooling; uncertain Android/build scope selects `ANDROID_FULL`. Protected main reuses evidence only
   for an exactly authenticated tested tree and otherwise runs the complete conservative fallback.
 - A Kotlin test helper is not a runnable class merely because its file changed. The shared selector
   omits only positively proved top-level helpers; uncertain targets remain subject to matching.
-  The resolver validates its derived floor before a semantic handoff, so that handoff cannot repair
-  a bad derived target. Resolver/publisher entry points bind to their own checkout. A tooling PR
-  advancing main does not rewrite a preserved integration, but makes an older B's exact-main parent
-  stale; fresh evidence and separately authorized reconciliation are still required.
+  Validate test selection from the actual current checkout and scope.
 - Validation class and Development release relevance are independent. High-risk tooling can require
   Android validation without requiring an APK.
 - Development Release assembly belongs to authenticated final main. Signing is isolated from build
@@ -1065,13 +1056,8 @@ not current instruction.
 - Release recovery is forward-only. A bad Stable may be held, preserving its tag/assets/provenance,
   while a higher-version Development fix is prepared and promoted. Do not invent rollback, repoint,
   unhold, or mutable-release recovery.
-- `wholphin-pr-policy-v1-*` and `wholphin-upstream-*` are stable machine protocols, not unfinished
-  branding. Kotlin `com.github.damontecres.wholphin` namespaces may remain inherited source identity.
-- Upstream REVIEW/conflict Drafts are human-controlled. Automation may observe, authenticate,
-  prepare, and validate; it does not silently resolve semantics, mark Ready, force push, or merge.
-- `waiting_on_existing_pr` is green only for one fully authenticated managed blocker and cannot mint
-  the publication token or mutate GitHub state. Ambiguity, drift, malformed evidence, API failure,
-  or integrity uncertainty remains red.
+- `wholphin-pr-policy-v1-*` remains a stable validation protocol. Kotlin
+  `com.github.damontecres.wholphin` namespaces may remain inherited source identity.
 - GitHub Release API `name` remains `v1.0.N` because updater parsing consumes it. Development uses
   fixed canonical asset names; Stable uses versioned assets. Stable bytes equal the authenticated
   Development candidate.

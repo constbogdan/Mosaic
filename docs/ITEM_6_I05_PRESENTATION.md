@@ -462,7 +462,7 @@ Earlier Stable build-5 live acceptance does not cover main-CI-produced versions.
 - [docs/MOSAIC_DEVELOPMENT_RELEASE.md](MOSAIC_DEVELOPMENT_RELEASE.md)
 - [docs/MOSAIC_SIGNING.md](MOSAIC_SIGNING.md)
 - [docs/MOSAIC_STABLE.md](MOSAIC_STABLE.md)
-- [scripts/hosted_upstream.py](../scripts/hosted_upstream.py)
+- [Historical scripts/hosted_upstream.py](https://github.com/constbogdan/Mosaic/blob/abc76b32512e9b6040fd6f5552f017af753522a8/scripts/hosted_upstream.py)
 - [scripts/mosaic_delivery_output.py](../scripts/mosaic_delivery_output.py)
 - [scripts/mosaic_development_release.py](../scripts/mosaic_development_release.py)
 - `scripts/mosaic_resume.py` (removed historical helper)
