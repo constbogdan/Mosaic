@@ -32,8 +32,7 @@ Focused test-file filters remain conservative. A readable Kotlin file proven to 
 top-level helpers, with no class/type declaration, test marker or unfamiliar annotation, does not
 mint a test-class filter. Missing/unreadable files, Java sources, inherited/runner-driven classes
 and uncertain syntax retain their targets. This is not a filename suffix exception or a general
-JUnit parser. Helpers cannot satisfy the resolver's executable supplemental-coverage floor;
-required unmatched targets and weakened semantic handoffs still refuse.
+JUnit parser. Required test filters must identify executable tests; helpers alone are not coverage.
 
 Fast does not turn an unknown or high-risk path into a broad local suite. Heavy process-integration
 tests, complete offline tooling, and Android Full remain explicitly runnable through focused,
@@ -99,7 +98,7 @@ authorization and preserves published bytes and provenance. See the current
 | Development build/sign/publish failure | Use the Development failed-job recovery rules while exact artifacts remain valid; otherwise forward-fix on main. |
 | Signing identity or credential diagnosis | Use the isolated signing boundary and zero-input Signing Diagnostic; do not expose credentials to other stages. |
 | Stable release problem | Hold the current Stable release when urgent, then forward-fix through a higher-version Development and promote those exact bytes. |
-| Upstream `REVIEW` or conflict | Use the authenticated human/Codex resolver lifecycle; validation does not replace semantic review. |
+| Upstream conflict | Resolve and review on an isolated branch; validation does not replace semantic review. |
 
 No row creates a bypass, rollback, artifact substitution, or new publication authority.
 

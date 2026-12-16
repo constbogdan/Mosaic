@@ -489,61 +489,6 @@ raise SystemExit(2)
             if args[:2] == ["pr", "merge"]
         ]
 
-    def create_native_upstream_merge(self):
-        first = self.commit_current_worktree("fix: downstream baseline")
-        base = self.git("rev-parse", "origin/main").stdout.strip()
-        base_tree = self.git("rev-parse", "origin/main^{tree}").stdout.strip()
-        upstream = subprocess.run(
-            [shutil.which("git"), "commit-tree", base_tree, "-p", base],
-            cwd=self.root,
-            input="upstream fixture\n",
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-        resolved_tree = self.git("rev-parse", "HEAD^{tree}").stdout.strip()
-        merge = subprocess.run(
-            [shutil.which("git"), "commit-tree", resolved_tree, "-p", first, "-p", upstream],
-            cwd=self.root,
-            input="merge: resolved upstream fixture\n",
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-        self.git("update-ref", "HEAD", merge)
-        self.git("branch", "-m", "chore/sync-upstream-fixture")
-        return first, upstream, merge, resolved_tree
-
-    def create_reconciled_upstream_merge(self):
-        remote_head = self.commit_current_worktree("fix: reviewed Draft head")
-        base = self.git("rev-parse", "origin/main").stdout.strip()
-        base_tree = self.git("rev-parse", "origin/main^{tree}").stdout.strip()
-        current_main = subprocess.run(
-            [GIT, "commit-tree", base_tree, "-p", base], cwd=self.root,
-            input="current main fixture\n", check=True, capture_output=True, text=True,
-            env=self.git_environment,
-        ).stdout.strip()
-        self.git("push", "origin", f"{current_main}:refs/heads/main")
-        reconciliation_tree = self.git("rev-parse", remote_head + "^{tree}").stdout.strip()
-        reconciliation = subprocess.run(
-            [GIT, "commit-tree", reconciliation_tree, "-p", remote_head, "-p", current_main],
-            cwd=self.root, input="reconcile fixture\n", check=True, capture_output=True, text=True,
-            env=self.git_environment,
-        ).stdout.strip()
-        upstream = subprocess.run(
-            [GIT, "commit-tree", base_tree, "-p", base], cwd=self.root,
-            input="upstream fixture\n", check=True, capture_output=True, text=True,
-            env=self.git_environment,
-        ).stdout.strip()
-        final = subprocess.run(
-            [GIT, "commit-tree", reconciliation_tree, "-p", reconciliation, "-p", upstream],
-            cwd=self.root, input="resolved upstream fixture\n", check=True,
-            capture_output=True, text=True, env=self.git_environment,
-        ).stdout.strip()
-        self.git("update-ref", "HEAD", final)
-        self.git("branch", "-m", "chore/sync-upstream-reconciled-fixture")
-        return remote_head, current_main, reconciliation, upstream, final, reconciliation_tree
-
     def test_guided_success_is_concise_with_readable_link_fallbacks(self):
         env = {
             **self.fake_publish_env(),
@@ -865,186 +810,6 @@ raise SystemExit(2)
         self.assertIn("PR is Draft", normalized_native_output(result))
         self.assertEqual([], self.auto_merge_commands())
 
-    def test_upstream_resolution_draft_remains_human_controlled(self):
-        first, upstream, _, tree = self.create_native_upstream_merge()
-        identity = (
-            "-PreserveMergeCommit",
-            "-ExpectedMergeFirstParent",
-            first,
-            "-ExpectedMergeSecondParent",
-            upstream,
-            "-ExpectedMergeTree",
-            tree,
-        )
-        env = self.fake_publish_env(
-            remote_sha=first,
-            pr_mode="upstream_draft",
-            list_head_before=first,
-        )
-        result = self.prepare(
-            "Guided",
-            *identity,
-            "-TestFilter",
-            "*UpstreamFixtureTest*",
-            env=env,
-            check=False,
-        )
-        self.assertEqual(0, result.returncode, normalized_native_output(result))
-        self.assertIn("Auto-merge: EXCLUDED", result.stdout)
-        gh_commands = self.fake_trace("gh")
-        self.assertTrue(any(args[:2] == ["pr", "list"] for args in gh_commands))
-        self.assertFalse(any(args[:2] == ["pr", "create"] for args in gh_commands))
-        self.assertFalse(any(args[:2] == ["pr", "ready"] for args in gh_commands))
-        self.assertEqual([], self.auto_merge_commands())
-        self.assertFalse(any(args and args[0] == "api" for args in gh_commands))
-        published_head = self.git("rev-parse", "HEAD").stdout.strip()
-        self.assertEqual(published_head, self.remote_head())
-        self.assertEqual(
-            0,
-            self.git("merge-base", "--is-ancestor", first, published_head).returncode,
-        )
-
-    def test_reconciled_upstream_publication_authenticates_both_merge_layers(self):
-        remote, current_main, reconciliation, upstream, final, tree = (
-            self.create_reconciled_upstream_merge()
-        )
-        identity = (
-            "-PreserveReconciledUpstreamMerge",
-            "-ExpectedRemoteDraftHead", remote,
-            "-ExpectedOriginalCandidate", remote,
-            "-ExpectedCurrentMain", current_main,
-            "-ExpectedReconciliationCommit", reconciliation,
-            "-ExpectedMergeFirstParent", reconciliation,
-            "-ExpectedMergeSecondParent", upstream,
-            "-ExpectedMergeTree", tree,
-        )
-        result = self.prepare(
-            "Guided", *identity, "-TestFilter", "*UpstreamFixtureTest*",
-            env=self.fake_publish_env(
-                remote_sha=remote, pr_mode="upstream_draft", list_head_before=remote,
-            ), check=False,
-        )
-        self.assertEqual(0, result.returncode, normalized_native_output(result))
-        self.assertEqual(final, self.remote_head())
-        self.assertIn("Auto-merge: EXCLUDED", result.stdout)
-        self.assertFalse(any("--force" in args for args in self.fake_trace("git")))
-
-    def test_preserved_draft_head_accepts_immediate_expected_commit(self):
-        remote, current_main, reconciliation, upstream, final, tree = (
-            self.create_reconciled_upstream_merge()
-        )
-        result = self.prepare(
-            "Guided", "-PreserveReconciledUpstreamMerge",
-            "-ExpectedRemoteDraftHead", remote,
-            "-ExpectedOriginalCandidate", remote,
-            "-ExpectedCurrentMain", current_main,
-            "-ExpectedReconciliationCommit", reconciliation,
-            "-ExpectedMergeFirstParent", reconciliation,
-            "-ExpectedMergeSecondParent", upstream,
-            "-ExpectedMergeTree", tree,
-            "-TestFilter", "*UpstreamFixtureTest*",
-            env=self.fake_publish_env(
-                remote_sha=remote, pr_mode="upstream_draft", scenario="head-immediate",
-                list_head_sequence=(remote, final),
-            ), check=False,
-        )
-        self.assertEqual(0, result.returncode, normalized_native_output(result))
-
-    def test_preserved_draft_head_retries_only_authenticated_stale_head(self):
-        remote, current_main, reconciliation, upstream, final, tree = (
-            self.create_reconciled_upstream_merge()
-        )
-        result = self.prepare(
-            "Guided", "-PreserveReconciledUpstreamMerge",
-            "-ExpectedRemoteDraftHead", remote,
-            "-ExpectedOriginalCandidate", remote,
-            "-ExpectedCurrentMain", current_main,
-            "-ExpectedReconciliationCommit", reconciliation,
-            "-ExpectedMergeFirstParent", reconciliation,
-            "-ExpectedMergeSecondParent", upstream,
-            "-ExpectedMergeTree", tree,
-            "-TestFilter", "*UpstreamFixtureTest*",
-            env=self.fake_publish_env(
-                remote_sha=remote, pr_mode="upstream_draft", scenario="head-stale-once",
-                list_head_sequence=(remote, remote, final),
-            ), check=False,
-        )
-        self.assertEqual(0, result.returncode, normalized_native_output(result))
-        lists = [args for args in self.fake_trace("gh", "head-stale-once") if args[:2] == ["pr", "list"]]
-        self.assertEqual(3, len(lists))
-
-    def test_preserved_draft_head_stale_until_timeout_refuses(self):
-        remote, current_main, reconciliation, upstream, _, tree = (
-            self.create_reconciled_upstream_merge()
-        )
-        result = self.prepare(
-            "Guided", "-PreserveReconciledUpstreamMerge",
-            "-ExpectedRemoteDraftHead", remote,
-            "-ExpectedOriginalCandidate", remote,
-            "-ExpectedCurrentMain", current_main,
-            "-ExpectedReconciliationCommit", reconciliation,
-            "-ExpectedMergeFirstParent", reconciliation,
-            "-ExpectedMergeSecondParent", upstream,
-            "-ExpectedMergeTree", tree,
-            "-TestFilter", "*UpstreamFixtureTest*",
-            env=self.fake_publish_env(
-                remote_sha=remote, pr_mode="upstream_draft", scenario="head-timeout",
-                list_head_sequence=(remote, remote, remote, remote, remote),
-            ), check=False,
-        )
-        self.assertNotEqual(0, result.returncode)
-        self.assertIn("bounded retry window", normalized_native_output(result))
-
-    def test_preserved_draft_head_unexpected_third_sha_refuses_immediately(self):
-        remote, current_main, reconciliation, upstream, _, tree = (
-            self.create_reconciled_upstream_merge()
-        )
-        result = self.prepare(
-            "Guided", "-PreserveReconciledUpstreamMerge",
-            "-ExpectedRemoteDraftHead", remote,
-            "-ExpectedOriginalCandidate", remote,
-            "-ExpectedCurrentMain", current_main,
-            "-ExpectedReconciliationCommit", reconciliation,
-            "-ExpectedMergeFirstParent", reconciliation,
-            "-ExpectedMergeSecondParent", upstream,
-            "-ExpectedMergeTree", tree,
-            "-TestFilter", "*UpstreamFixtureTest*",
-            env=self.fake_publish_env(
-                remote_sha=remote, pr_mode="upstream_draft", scenario="head-third",
-                list_head_sequence=(remote, "9" * 40),
-            ), check=False,
-        )
-        self.assertNotEqual(0, result.returncode)
-        self.assertIn("unexpected commit", normalized_native_output(result))
-        lists = [args for args in self.fake_trace("gh", "head-third") if args[:2] == ["pr", "list"]]
-        self.assertEqual(2, len(lists))
-
-    def test_reconciled_upstream_publication_refuses_main_or_remote_drift(self):
-        remote, current_main, reconciliation, upstream, _, tree = (
-            self.create_reconciled_upstream_merge()
-        )
-        common = (
-            "-PreserveReconciledUpstreamMerge",
-            "-ExpectedRemoteDraftHead", remote,
-            "-ExpectedOriginalCandidate", remote,
-            "-ExpectedCurrentMain", current_main,
-            "-ExpectedReconciliationCommit", reconciliation,
-            "-ExpectedMergeFirstParent", reconciliation,
-            "-ExpectedMergeSecondParent", upstream,
-            "-ExpectedMergeTree", tree,
-            "-TestFilter", "*UpstreamFixtureTest*",
-        )
-        drifted = list(common)
-        drifted[drifted.index("-ExpectedRemoteDraftHead") + 1] = "9" * 40
-        result = self.prepare(
-            "Guided", *drifted,
-            env=self.fake_publish_env(
-                remote_sha=remote, pr_mode="upstream_draft", list_head_before="9" * 40,
-            ), check=False,
-        )
-        self.assertNotEqual(0, result.returncode)
-        self.assertIn("Draft branch moved", normalized_native_output(result))
-
     def test_wrong_repository_base_or_head_identity_refuses(self):
         reviewed_head = self.commit_current_worktree()
         self.prepare("Audit")
@@ -1170,15 +935,32 @@ raise SystemExit(2)
                 else:
                     self.assertEqual([], commands)
 
-    def test_committed_only_upstream_branch_requires_preserved_merge_identity(self):
+    def test_committed_only_upstream_named_branch_uses_normal_audit(self):
         self.commit_current_worktree()
         self.git("branch", "-m", "chore/sync-upstream-fixture")
         result = self.prepare("Audit", check=False)
-        self.assertNotEqual(0, result.returncode)
-        self.assertIn(
-            "requires the existing preserved native-merge identity arguments",
-            normalized_native_output(result),
-        )
+        self.assertEqual(0, result.returncode, normalized_native_output(result))
+
+    def test_committed_native_merge_uses_normal_exact_tree_audit(self):
+        first = self.commit_current_worktree("fix: downstream fixture")
+        base = self.git("rev-parse", "origin/main").stdout.strip()
+        tree = self.git("rev-parse", "HEAD^{tree}").stdout.strip()
+        upstream = subprocess.run(
+            [GIT, "commit-tree", tree, "-p", base],
+            cwd=self.root, input="upstream fixture\n",
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+        merge = subprocess.run(
+            [GIT, "commit-tree", tree, "-p", first, "-p", upstream],
+            cwd=self.root, input="merge: upstream fixture\n",
+            check=True, capture_output=True, text=True,
+        ).stdout.strip()
+        self.git("update-ref", "HEAD", merge)
+        self.git("branch", "-m", "chore/sync-upstream-fixture")
+        result = self.prepare("Audit", check=False)
+        self.assertEqual(0, result.returncode, normalized_native_output(result))
+        self.assertEqual(tree, self.git("rev-parse", "HEAD^{tree}").stdout.strip())
+        self.assertEqual([first, upstream], self.git("show", "-s", "--format=%P", "HEAD").stdout.split())
 
     def test_local_check_mutation_refuses_before_staging(self):
         self.prepare("Audit")

@@ -24,7 +24,6 @@ FULL_VALIDATION_PATTERNS = (
     ".github/actions/*",
     "scripts/mosaic_change_classification.py",
     "scripts/mosaic_validation_policy.py",
-    "scripts/upstream_ownership_policy.json",
     "scripts/mosaic_development_release.py",
     "scripts/mosaic_hold_release.py",
     "scripts/mosaic_repository.py",
@@ -81,9 +80,6 @@ FOCUSED_TEST_PATTERNS = (
 
 OFFLINE_TEST_MAP = {
     "scripts/mosaic_delivery_output.py": "test_mosaic_delivery_output.py",
-    "scripts/hosted_upstream.py": "test_hosted_upstream.py",
-    "scripts/upstream_ownership_policy.json": "test_hosted_upstream.py",
-    "scripts/resolve_upstream.py": "test_resolve_upstream.py",
     "scripts/run_offline_tests.py": "test_run_offline_tests.py",
     "scripts/mosaic_change_classification.py": "test_mosaic_change_classification.py",
     "scripts/mosaic_development_release.py": "test_mosaic_development_release.py",
@@ -108,7 +104,6 @@ BOUNDED_LOCAL_FAST_OFFLINE_PATTERNS = frozenset({
     "test_mosaic_validation_policy.py",
     "test_mosaic_validation_reuse.py",
     "test_mosaic_version.py",
-    "test_resolve_upstream.py",
     "test_run_offline_tests.py",
     "test_verify_mosaic_apk.py",
 })

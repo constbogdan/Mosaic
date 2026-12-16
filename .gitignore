@@ -14,7 +14,6 @@ __pycache__/
 
 # Local validation and prepare-pr logs
 .logs/
-.upstream-sync/resolution-handoff.json
 
 # Android Studio generated files and folders
 captures/

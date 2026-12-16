@@ -31,13 +31,19 @@ class ClassificationTests(unittest.TestCase):
             "scripts/mosaic_version.py": (
                 classification.APK_RELEVANT, classification.HIGH, True
             ),
-            "scripts/upstream_ownership_policy.json": (
+            "scripts/run_offline_tests.py": (
                 classification.TOOLING_ONLY, classification.HIGH, False
             ),
             "scripts/resolve_upstream.py": (
                 classification.TOOLING_ONLY, classification.HIGH, False
             ),
-            "scripts/run_offline_tests.py": (
+            "scripts/hosted_upstream.py": (
+                classification.TOOLING_ONLY, classification.HIGH, False
+            ),
+            "scripts/upstream_ownership_policy.json": (
+                classification.TOOLING_ONLY, classification.HIGH, False
+            ),
+            "scripts/sync-upstream.ps1": (
                 classification.TOOLING_ONLY, classification.HIGH, False
             ),
             "scripts/new_unclassified_tool.py": (

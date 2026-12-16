@@ -68,19 +68,27 @@ def classify_path(value):
 
     if path.startswith("scripts/"):
         name = path.removeprefix("scripts/")
-        if name in {"resolve_upstream.py", "run_offline_tests.py", "upstream_ownership_policy.json"}:
+        # Retired paths remain classification tombstones: a release comparison
+        # may span their removal, which must not manufacture an APK change.
+        if name in {
+            "run_offline_tests.py",
+            "resolve_upstream.py",
+            "hosted_upstream.py",
+            "upstream_ownership_policy.json",
+            "sync-upstream.ps1",
+        }:
             return PathClassification(path, TOOLING_ONLY, HIGH, "repository automation")
         if name.startswith("test_") and name.endswith(".py"):
             return PathClassification(path, TOOLING_ONLY, NORMAL, "offline tooling test")
         if is_offline_tooling_test_support_path(path):
             return PathClassification(path, TOOLING_ONLY, NORMAL, "offline tooling test support")
         if _matches(name, (
-            "mosaic_*.py", "verify_mosaic_apk.py", "hosted_upstream.py",
+            "mosaic_*.py", "verify_mosaic_apk.py",
             "*.ps1", "prepare-pr*.psd1", "mosaic-signing.json",
         )):
             risk = HIGH if _matches(name, (
-                "mosaic_*.py", "verify_mosaic_apk.py", "hosted_upstream.py",
-                "mosaic-signing.json", "sync-upstream.ps1", "prepare-pr*",
+                "mosaic_*.py", "verify_mosaic_apk.py",
+                "mosaic-signing.json", "prepare-pr*",
             )) else NORMAL
             return PathClassification(path, TOOLING_ONLY, risk, "repository automation")
         return PathClassification(path, UNKNOWN, HIGH, "unclassified script")
