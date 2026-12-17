@@ -2,8 +2,8 @@
 
 This document is the current authority for Mosaic's validation architecture. It explains which
 boundary proves what; it is not an acceptance ledger. Historical rationale and measurements remain
-in the [T0-1 operator UX ledger](T0_1_OPERATOR_UX_INVENTORY.md) and the
-[CP7 performance audit](T0_1_CP7_PERFORMANCE_AUDIT.md).
+in the [historical T0-1 operator UX ledger](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/T0_1_OPERATOR_UX_INVENTORY.md) and the
+[historical CP7 performance audit](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/T0_1_CP7_PERFORMANCE_AUDIT.md).
 
 ## Authority model
 

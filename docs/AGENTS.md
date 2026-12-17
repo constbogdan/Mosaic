@@ -162,7 +162,7 @@ Use the repository documents deliberately:
 - `docs/MOSAIC_ROADMAP.md` holds durable product and engineering direction.
 - `docs/ARCHITECTURE.md` holds stable application and engineering architecture.
 - `docs/CODEX_HANDOFF.md` holds current implementation continuity, unresolved risks, and non-obvious
-  negative knowledge. Completed chronology belongs in `docs/history/README.md`.
+  negative knowledge. Completed chronology belongs in preserved history, not in the live handoff.
 
 During development, preserve information in this file whenever losing it
 would make a future agent materially less effective or force it to
@@ -318,7 +318,7 @@ Prepare-pr never makes ownership assumptions about a dirty tree. Normal use auto
 
 The normal ordinary-PR human boundary is “ready to publish” before prepare-pr starts; it includes authorization to arm native auto-merge for that exact reviewed head. Prepare-pr never force-pushes, bypasses protection, merges directly, waits for CI, or deletes branches/worktrees. Required `CI / Full validation` and GitHub branch protection remain the merge gates.
 
-Mosaic does not currently need a permanent staging/develop branch. Use PR CI and short-lived PR debug APKs for pre-main device testing; the current direction is in [the roadmap](MOSAIC_ROADMAP.md#engineering-direction).
+Mosaic does not currently need a permanent staging/develop branch. Use PR CI and short-lived PR debug APKs for pre-main device testing; the current direction is in [the roadmap](MOSAIC_ROADMAP.md#upstream-and-delivery).
 
 ### Automation design principles
 

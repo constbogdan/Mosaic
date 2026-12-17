@@ -15,6 +15,3 @@
 
 ## Screenshots
 <!-- Please include screenshots if the PR alters any UI elements -->
-
-## AI or LLM usage
-<!-- Disclose applicable assistance, review performed, and how the resulting work was validated. -->

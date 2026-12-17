@@ -1006,10 +1006,6 @@ Not recorded by prepare-pr. Add references or state that none apply.
 ## Screenshots
 
 $screenshots
-
-## AI or LLM usage
-
-Not recorded automatically. Disclose applicable assistance and human verification before merge.
 "@
 }
 

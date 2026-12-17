@@ -2,7 +2,7 @@
 
 This document is the permanent current owner for Mosaic product and machine identity. Historical
 R1–R4 implementation and acceptance evidence remains in
-[the T0-3.0 identity record](T0_3_R2_MOSAIC_IDENTITY.md).
+[the revision-pinned T0-3.0 identity record](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/T0_3_R2_MOSAIC_IDENTITY.md).
 
 ## Canonical downstream identity
 
