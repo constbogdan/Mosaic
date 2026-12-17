@@ -1,7 +1,7 @@
 # Mosaic documentation
 
 This page answers where to find Mosaic documentation. It is an index, not an operating runbook.
-Role labels distinguish public guidance, contributor orientation, engineering authority, current
+Role labels distinguish user guidance, developer orientation, engineering authority, current
 continuity, and point-in-time evidence.
 
 ## Start here
@@ -17,10 +17,8 @@ continuity, and point-in-time evidence.
 - **Current continuity** — [Codex handoff](CODEX_HANDOFF.md): current checkpoint, recent continuity,
   non-obvious invariants, risks, and retained engineering history.
 
-## New contributors
+## Development
 
-- **Contributor guidance** — [Contributing](../CONTRIBUTING.md): ways to contribute and submission
-  expectations.
 - **Developer guidance** — [Developer guide](../DEVELOPMENT.md): development environment, project
   layout, and local build information.
 - **Current operating authority** — [Safe pull-request preparation](PREPARE_PR.md): publication
@@ -34,8 +32,8 @@ continuity, and point-in-time evidence.
 
 - **Public product documentation** — the root [README](../README.md) is the concise product entry
   point; the [user guide](USER_GUIDE.md) owns user-facing setup, channels, and troubleshooting.
-- **Contributor orientation** — [Contributing](../CONTRIBUTING.md) and the
-  [developer guide](../DEVELOPMENT.md) explain where to start and route deeper work here.
+- **Developer orientation** — the [developer guide](../DEVELOPMENT.md) explains where to start
+  and routes deeper work here.
 - **Versioned engineering authority** — architecture, validation, publication, signing,
   repository identity, and upstream rules are owned only by the canonical repository documents
   indexed below.
@@ -51,8 +49,6 @@ continuity, and point-in-time evidence.
   cannot safely infer from code alone.
 - **Current observation ledger** — [Observed minor issues](OBSERVED_MINOR_ISSUES.md): bounded open
   and resolved observations; it is not the roadmap or an operating authority.
-- **Completed program record** — [T0-3 documentation consolidation plan](T0_3_DOCUMENTATION_CONSOLIDATION_PLAN.md):
-  reviewed ownership, implementation sequence, and completion criteria for the documentation phase.
 
 ## Engineering architecture
 
@@ -75,7 +71,7 @@ continuity, and point-in-time evidence.
 Current lifecycle boundaries are: [PR preparation](PREPARE_PR.md) →
 [validation authority](VALIDATION.md) → [Development publication](MOSAIC_DEVELOPMENT_RELEASE.md)
 → [isolated signing](MOSAIC_SIGNING.md) → [Stable/Hold](MOSAIC_STABLE.md). Upstream
-`REVIEW`/conflict work follows the separate [upstream resolver lifecycle](UPSTREAM_SYNC.md).
+incorporation follows the [ordinary Git guidance](UPSTREAM_SYNC.md).
 
 - **Current operating authority** — [Development releases](MOSAIC_DEVELOPMENT_RELEASE.md): rolling
   and immutable Development publication, eligibility, provenance, and recovery.
@@ -83,16 +79,16 @@ Current lifecycle boundaries are: [PR preparation](PREPARE_PR.md) →
   isolation, authorization, and verification.
 - **Current operating authority** — [Stable and Hold](MOSAIC_STABLE.md): exact-byte Stable promotion,
   approval, channel behavior, Hold, and recovery boundaries.
-- **Historical decision** — [Published Release remediation](I07_PUBLISHED_RELEASE_REMEDIATION.md):
+- **Historical decision** — [Published Release remediation](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/I07_PUBLISHED_RELEASE_REMEDIATION.md):
   why Stable Hold plus forward-fix is retained instead of rollback/repoint machinery.
 
 ## Upstream integration
 
-- **Current operating authority** — [Upstream synchronization](UPSTREAM_SYNC.md): remotes, branching,
-  ownership, hosted observation/publication, REVIEW resolution, and failure behavior.
+- **Current operating authority** — [Upstream incorporation](UPSTREAM_SYNC.md): remotes, branching,
+  semantic review and ordinary merge, selective or adapted integration.
 - **Historical resolution context** — [Upstream resolution decisions at the retired baseline](https://github.com/constbogdan/Mosaic/blob/abc76b32512e9b6040fd6f5552f017af753522a8/docs/UPSTREAM_RESOLUTION_DECISIONS.md): compact,
   non-authoritative context from completed semantic reviews.
-- **Historical decision and acceptance** — [I06 native upstream migration](I06_NATIVE_UPSTREAM_MIGRATION_PLAN.md):
+- **Historical decision and acceptance** — [I06 native upstream migration](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/I06_NATIVE_UPSTREAM_MIGRATION_PLAN.md):
   the completed native-ancestry migration and its proof.
 
 ## Agent instructions
@@ -104,11 +100,10 @@ Current lifecycle boundaries are: [PR preparation](PREPARE_PR.md) →
 
 ## Historical decisions and acceptance
 
-- **Historical evidence index** — [Historical engineering records](history/README.md): grouped Item 6,
-  T0-1, performance, upstream-migration, release-remediation, and Mosaic-identity evidence. These
-  records explain decisions and acceptance; they are not current operating runbooks.
+- **Historical evidence** — [Revision-pinned documentation](https://github.com/constbogdan/Mosaic/tree/0667065c579316f066ab1e87588817315168988c/docs):
+  prior records explain decisions and acceptance; they are not current operating runbooks.
 - **Historical decision still referenced by current operation** —
-  [Published Release remediation](I07_PUBLISHED_RELEASE_REMEDIATION.md): rationale for the current
+  [Published Release remediation](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/I07_PUBLISHED_RELEASE_REMEDIATION.md): rationale for the current
   Stable Hold plus forward-fix policy owned by `MOSAIC_STABLE.md`.
 
 ## Component references

@@ -1,136 +1,65 @@
-# Mosaic product features
+# Mosaic feature catalog
 
-[Wholphin](https://github.com/damontecres/Wholphin) remains the baseline Android TV client. This
-catalog describes application features Mosaic adds or plans to add; it does not inventory inherited
-Wholphin behavior. Checked boxes mean implemented in the current Mosaic code. Unchecked boxes are
-explicitly **Partial** or **Planned**. Upstream contribution status is separate from Mosaic
-implementation status: a submitted candidate is not an accepted upstream feature.
+This catalog describes implemented Mosaic-specific capabilities on the assessed integrated source,
+not a promise that every device or backend scenario has been accepted. The [roadmap](MOSAIC_ROADMAP.md)
+owns proposals and outstanding work; [architecture](ARCHITECTURE.md) owns technical boundaries and
+[observed issues](OBSERVED_MINOR_ISSUES.md) owns known observations. Wholphin supplies the underlying
+Android TV application. Optional Seerr features require an eligible configured connection and
+supported backend; ordinary Jellyfin browsing and playback should remain usable without it.
 
-The [product roadmap](MOSAIC_ROADMAP.md) owns longer-term direction; the
-[architecture](ARCHITECTURE.md) explains source-of-truth and state boundaries. Optional Seerr
-features depend on a configured integration; Jellyfin remains authoritative for local playback.
+## Discovery and personal browsing
 
-## Seasons and requests
+- **Discover:** existing Seerr-backed Movies, Series, search, request and detail surfaces show
+  catalog metadata and supported availability/request presentation. Metadata and access vary by
+  source; Seerr availability does not prove a Jellyfin playback target.
+- **Watchlist and Watchlist V2:** both destinations remain available. V2 uses native Discover
+  cards, selected details, View Options and personal-session data, with categories including
+  Animation and Documentary, genre multiselect, sorting, Random and paging. The original remains
+  available. Watchlist V2 Phases 1–6C were published in Development v1.0.130; Phase 5 and Phase 6C
+  have bounded physical acceptance, and the final release-visibility adjustment was accepted on
+  an authenticated emulator. Genre grouping and year sorting are not current V2 features.
+- **Fresh:** a Seerr-custom recent-candidate destination with source-specific categories and
+  paging. Its population depends on retained source history and configured eligibility; it is not
+  a permanent archive or a guarantee of playability.
+- **Leaving Soon:** Seerr-custom scheduled-removal browsing with movie/series filtering and
+  schedule context. Season-specific removal is not a guarantee of a separate season-level card.
+- **Collections:** browse the Seerr library-anchored catalogue and collection details, including
+  catalog members, request actions and similar collections where supported. Global collection
+  counts and currently visible/playable Jellyfin members do not have identical semantics.
 
-- [x] Show known local and Seerr seasons together, including unavailable season placeholders and
-  direct requests from a placeholder. **Upstream:** PR #1919 candidate; the refreshed trial is not
-  part of current Mosaic main.
-- [x] Show series/season availability, including a partially available series indicator and
-  deterministic numeric season ordering. **Upstream:** PR #1919 candidate for the season work.
-- [x] Offer a request-more-seasons dialog, with the existing server, 4K, profile, and root-folder
-  choices. **Upstream:** PR #1919 candidate for its scoped dialog improvements.
-- [ ] **Partial** Make every request action/badge and more-seasons choice unambiguous: the current
-  flow works, while actionable filtering, partially available seasons, duplicate-selection
-  avoidance, and TV focus refinements remain under review. **Upstream:** PR #1919 candidate.
-- [ ] **Planned** Show Continuing/Ended production status on series. **Depends on:** series
-  metadata. **Upstream:** Not assessed.
+## Requests, acquisition and integrity
 
-## Acquisition and readiness
+- **Requests and seasons:** request supported movies, series and seasons through Seerr, subject to
+  permissions, server settings and approval. Series Details can combine local and catalog seasons,
+  display placeholders, and offer a request-more-seasons action. Fine-grained request-selection and
+  focus cases remain under review; an independent upstream trial is not assumed integrated.
+- **Downloads and Home Acquiring:** a shared tracker and readiness projection provide active,
+  processing, recent and problem context; supported available TV entries can navigate to the exact
+  Jellyfin season. Tracking is bounded and transient, not complete request history.
+- **Library integrity:** trusted expected released episode numbers persist independently of short
+  Downloads history. A contextual series evaluation compares those expectations with fresh
+  Jellyfin playable episodes and current acquisition coverage; incomplete conclusions are not
+  persisted as permanent truth.
+- **Card state and membership:** selected surfaces reuse existing availability and acquisition
+  presentation. Published personal Watchlist membership uses the generated bounded media-membership
+  operation. The local Movies cross-surface indicator checkpoint is **not published**; it covers
+  Discover Movies and native Movies Library only, with provisional presentation and outstanding
+  outage/performance acceptance. Membership, acquisition, availability and playability differ.
 
-- [x] Track Seerr request lifecycle through a shared acquisition tracker and ledger, including
-  immediate queueing, active progress, recent completion, and problem states. **Upstream:** Candidate
-  for a separate foundation contribution, not part of PR #1919.
-- [x] Project movie and season-scoped series acquisition state without treating Seerr availability
-  as Jellyfin playability. **Depends on:** acquisition tracker and Jellyfin identity. **Upstream:**
-  Candidate for a separate foundation contribution.
-- [x] Determine Jellyfin readiness from fresh usable movie/episode data and retain exact season
-  destinations when available. **Depends on:** acquisition projection. **Upstream:** Candidate for
-  separate foundation/UI review.
-- [x] Persist trusted released-episode expectations independently of short-lived Downloads history;
-  evaluate missing playable episodes contextually when a series is opened or refreshed. **Depends
-  on:** Jellyfin readiness and Seerr episode expectations. **Upstream:** Not assessed.
-- [ ] **Partial** Harden lifecycle/progress and recently completed/problem presentation against
-  real-world edge cases. Core states and progress are implemented; further device use is planned.
-  **Upstream:** Not assessed.
-- [ ] **Planned** Add acquisition-completion notifications and investigate low-storage warnings.
-  **Depends on:** reliable lifecycle events. **Upstream:** Not assessed.
+## Playback and actions
 
-## Downloads and Home
+- Native and selected external players, including device-dependent external/SMB integrations,
+  use the existing playback flows. Resume, completion, progress, subtitles, media versions and
+  chapter behavior need scenario-specific device evidence; source support is not universal device
+  acceptance.
+- **Report subtitle issue:** supported media action surfaces use the authenticated Seerr client,
+  preserve the selected movie/series/season/episode scope and provide pending/result feedback.
+  Availability depends on server capability and user authorization; special-episode and outage
+  scenarios have separate validation boundaries.
 
-- [x] Provide a dedicated Downloads destination with active, processing, and recently completed
-  sections, status/progress, and navigation into the relevant movie, series, or exact available
-  season. **Depends on:** acquisition and readiness. **Upstream:** Foundation + UI candidate.
-- [x] Show a transient Home **Acquiring** row for active movie and season acquisitions, with a
-  route to Downloads; hide it when empty or enhanced tracking is disabled. **Depends on:** the shared
-  acquisition projection. **Upstream:** Foundation + UI candidate.
-- [x] Preserve acquisition items across Home user/settings reloads through separate Home acquisition
-  state rather than discarding them with ordinary rows. **Upstream:** Not assessed.
-- [ ] **Planned** Consider separate Movies/Series Acquiring rows only if the Home row proves
-  insufficient. **Depends on:** device feedback. **Upstream:** Not assessed.
+## Settings and product identity
 
-## Shared presentation and optional behavior
-
-- [x] Reuse acquisition/availability presentation on relevant cards and series surfaces, including
-  season-scoped progress and coarse series summaries. **Depends on:** acquisition index and media
-  identity. **Upstream:** Foundation + UI candidate.
-- [ ] **Partial** Compose library, request, acquisition, integrity, watchlist, collection, and
-  quality state consistently across all media surfaces. Shared acquisition/integrity foundations
-  exist; universal cross-screen state does not. **Upstream:** Not assessed.
-- [x] Gate Mosaic's enhanced features separately from ordinary Jellyfin browsing/playback and fall
-  back to base series details when enhancements or Seerr are unavailable. **Upstream:** Mosaic-only
-  product policy; individual bug fixes can still be contributed.
-
-## Watchlist
-
-- [ ] **Planned** Add a dedicated Watchlist destination for movies and series. **Depends on:**
-  optional Seerr integration and shared media identity. **Upstream:** Not assessed.
-- [ ] **Planned** Add filtering, date/year sorting, genre and collection/franchise grouping, and
-  persisted view preferences where feasible. **Depends on:** Watchlist destination. **Upstream:**
-  Not assessed.
-- [ ] **Planned** Show watchlist membership on library/Discover/collection cards and suggestions.
-  **Depends on:** shared media state. **Upstream:** Not assessed.
-
-## Collections and franchises
-
-- [ ] **Planned** Add a dedicated movie Collections destination combining locally available and
-  unavailable items; optionally include unavailable collections connected to watchlisted titles.
-  **Depends on:** Jellyfin/Seerr identity and Watchlist. **Upstream:** Not assessed.
-- [ ] **Planned** Connect formal collections and broader franchise/universe relationships, such as
-  related film series and cross-franchise stories. **Depends on:** stable collection/media identity.
-  **Upstream:** Not assessed.
-- [ ] **Planned** Offer release-order and chronological browsing for collections/franchises.
-  **Depends on:** relationship and ordering metadata. **Upstream:** Not assessed.
-
-## Discover and suggestions
-
-- [ ] **Partial** Evolve existing Seerr Discover into a unified Mosaic landing experience with
-  Movies, Series, Animation/Anime, and Franchises sections. Existing discovery is usable, but the
-  planned organization is not complete. **Upstream:** Not assessed.
-- [ ] **Planned** Add decade/year and genre browsing, and evaluate studio, network, country, and
-  language groupings. **Depends on:** Discover organization and metadata. **Upstream:** Not assessed.
-- [ ] **Planned** Show local availability and request/acquisition state consistently on Discover
-  cards. **Depends on:** shared media state. **Upstream:** Not assessed.
-- [ ] **Planned** Build availability-, watchlist-, and collection/franchise-aware suggestions,
-  including related films and cross-franchise browsing. **Depends on:** shared media state and
-  collection relationships. **Upstream:** Not assessed.
-- [ ] **Planned** Evaluate optional external discovery/list sources, including Seerr Fresh and
-  Trakt/IMDb/TMDB lists, without making them necessary for Jellyfin use. **Upstream:** Not assessed.
-
-## Future actions and playback
-
-- [ ] **Planned** Offer opt-in next-season acquisition with duplicate-request, specials, and
-  continuing/ended safeguards. **Depends on:** season availability and reliable acquisition state.
-  **Upstream:** Not assessed.
-- [ ] **Planned** Offer higher-quality upgrade requests only when Seerr/Radarr/Sonarr exposes a
-  genuinely higher profile. **Depends on:** profile and availability evidence. **Upstream:** Not
-  assessed.
-- [ ] **Planned** Extend validation of external-player resume, completion, progress, and chapter
-  thumbnails while retaining Jellyfin playback authority. **Upstream:** Not assessed.
-
-## Mosaic-specific product identity
-
-- [x] Use the Mosaic app identity, `mosaic:` URI scheme, canonical updater repository, and Mosaic
-  Development/Stable assets and channels. These are downstream product identities, not upstream
-  Wholphin contribution candidates. See [Mosaic identity](MOSAIC_IDENTITY.md).
-
-## Upstream contribution map
-
-- **Already contributed, not claimed accepted:** PR #1919 covers missing/requestable seasons and
-  associated series/request presentation. Its refreshed trial branch is separate from current
-  Mosaic main; this catalog does not mark its refinements implemented until integrated.
-- **Likely candidates for separate review:** acquisition tracking/projection, Jellyfin readiness,
-  Downloads, and Home Acquiring. Split reusable state/identity foundations from UI surfaces so each
-  can be assessed independently. No upstream acceptance is asserted.
-- **Mosaic-only:** app/updater/channel identity and the policy for optional enhanced behavior stay
-  downstream. Watchlist, collections, Discover expansion, suggestions, automation, and upgrades
-  remain product plans; their upstream suitability is **Not assessed**.
+Existing settings control the optional integrations, UI and update channel. Mosaic maintains its
+own application identity, `mosaic:` scheme and Development/Stable updater configuration; Android
+installation remains subject to device permissions. Authentication, fixed servers, avatar and
+update-UX redesigns are not implemented merely because they have been investigated.

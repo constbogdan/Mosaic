@@ -1,191 +1,229 @@
-# Mosaic roadmap
+# Mosaic product and engineering roadmap
 
-This is the canonical product and engineering roadmap. Detailed completed-program evidence is in
-the [history index](history/README.md); current architecture and operation have dedicated owners in
-the [documentation index](README.md).
+Mosaic is an independently maintained personal Android TV application derived from Wholphin.
+Jellyfin remains authoritative for the local playable library; optional Seerr-custom capabilities
+extend discovery, requests and acquisition context without making ordinary Jellyfin use depend on
+Seerr. The aim is one coherent experience, not a single authority for every kind of media state.
 
-## Current engineering phase
+This is the authoritative planning roadmap. [Features](MOSAIC_FEATURES.md) describe implementation,
+[architecture](ARCHITECTURE.md) owns technical boundaries, [observed issues](OBSERVED_MINOR_ISSUES.md)
+records detailed defects, and the [handoff](CODEX_HANDOFF.md) carries current continuity. Historical
+records may predate later integrations; verify dated evidence before treating an old status as current.
+An implementation, Development publication, emulator check and physical-TV
+acceptance are distinct claims.
 
-- T0-1 validation, operator UX, and pipeline simplification — complete.
-- T0-2 bounded authority/bootstrap/diagnostic corrections — complete.
-- T0-3.0 Mosaic identity establishment — complete.
-- T0-3 Documentation, Wiki & Roadmap consolidation — complete through D7.
-- **Baseline T0 — complete.** The final acceptance found no unresolved baseline blocker.
+Status labels below mean **integrated**, **local/unpublished**, **partial**, **pending acceptance**,
+**deferred**, **proposed** or **requires decision**. Proposals and historical investigations do not
+authorize implementation. The order within a section is not a promised schedule.
 
-Baseline closure confirms the current engineering foundation; it does not imply that Mosaic's
-product feature roadmap is complete.
+## Current sequence and milestone
 
-## Current priorities
+The operator's current sequence is documentation consolidation and separately approved publication;
+authorized workspace/branch cleanup; review and incorporation of worthwhile upstream changes; then
+adaptation and revalidation of the preserved membership checkpoint and further browsing work.
+Worktree removal, local branch deletion and remote branch deletion require separate decisions.
 
-1. Resume evidence-driven Mosaic product development from the feature roadmap below.
-2. Keep infrastructure and cross-repository work demand-driven rather than reopening completed T0
-   programs without new evidence.
+- **Integrated:** Watchlist V2 Phases 1–6C were published in Development v1.0.130 through PR #149.
+  The original Watchlist and V2 coexist. Phase 5 filtering received 40/40 physical-TV acceptance;
+  Phase 6C received 28/28 across two builds. The later release-visibility change was accepted on
+  an authenticated release-variant emulator, not a physical TV.
+- **Integrated:** managed synchronization retirement (PR #150), review-only PR publication
+  (PR #151), Mosaic identity and the T0 engineering baseline. Stage 2B documentation cleanup is
+  in progress; Stage 2C cleanup and Stage 3 upstream incorporation remain separate work.
+- **Local/unpublished:** `feat/movies-membership-indicators` at
+  `fee2777b51b82abb81a23159b2c9918712339f47` adds Watchlist/Fresh/Leaving Soon to Discover Movies
+  and Watchlist/Leaving Soon to the native Movies Library. Preserve it; it has not been integrated
+  into main. Adapt and revalidate it after relevant upstream changes.
 
-## Baseline T0 closure
+## Watchlist and unified browsing
 
-The final acceptance confirmed T0-1, T0-2, T0-3.0, and T0-3 remain complete and coherent. Current
-operation retains PR-only integration, authoritative hosted validation, exact-tree protected-main
-reuse, independent Development eligibility, isolated signing, exact-byte Stable promotion,
-Hold-plus-forward-fix recovery, Mosaic-only downstream authentication, and human authority over
-upstream integration.
+**Integrated:** Watchlist V2 reuses native Discover presentation, selected-details header,
+filters, sorting, paging and personal-session mechanisms. Category and multi-genre filtering,
+native View Options and card actions have bounded acceptance. Artwork and summaries use available
+data and optional enrichment; do not infer availability or ownership from missing data. The original
+Watchlist remains available; removal or replacement needs a separate decision.
 
-Live read-only verification at closure found the protected repository settings, required
-`Full validation`, Environments, configured Sync Bot credential names, and merge-commit-only model
-intact at the historical closure. Subsequent Stage 1 work retires the managed upstream mechanism.
-External settings remain manually administered; future UI/device validation, Wiki publication,
-cross-repository standardization, and the feature backlog are non-blocking future responsibilities.
+**Partial / requires decision:** collection/franchise grouping; persisted preferences beyond the
+existing V2 controls; and consistent Watchlist state on other surfaces. The operator recalls
+request-to-Watchlist, viewing history and administrator visibility as historical requirements.
+Seerr's documented baseline has explicit intent, a per-user Jellyfin watched projection, authorized
+cross-user views and separately retained activity/intent evidence; requests do not automatically
+add membership. Mosaic does not expose every backend history or administrative capability. Reconcile
+remaining requirements with those existing authorities before designing additional state. V2 currently exposes added-date
+and title sorting, not the historically proposed year sort; genre filtering is not genre grouping.
 
-## Product direction
+**Proposed:** investigate native per-user Like/Dislike and optional hiding of disliked content.
+Jellyfin preferences and Seerr observation are distinct from played state; do not mark items watched
+as a hiding shortcut or change historical playback state. Cross-surface filtering, complete identity
+sets, paging and user isolation need explicit design and operator approval.
 
-Mosaic should feel like one integrated media application rather than a Jellyfin client with isolated
-add-ons. Jellyfin remains authoritative for local playback. Optional Seerr-backed capabilities add
-discovery, requests, acquisition awareness, watchlists, and unavailable-content context without
-breaking the base Jellyfin experience.
+**Direction:** use V2 as a native-first reference when aligning Fresh, Leaving Soon, Collections,
+Downloads and other suitable pages. Reuse existing cards, headers, paging, filters, lifecycle,
+focus, Back and backend operations where their semantics fit. Review shared synopsis, backdrop,
+clear-logo, rating and media-summary retrieval across surfaces; missing fields remain optional.
+This is not a decision to route every page through a Watchlist-specific API or to add a universal
+custom-page framework. Per-surface loading, error and empty states must remain usable.
 
-Shared media identity and independently sourced state should be reusable across Library, Series,
-Downloads, Discover, Watchlist, Collections, and Suggestions. See
-[ARCHITECTURE.md](ARCHITECTURE.md) for the stable model.
+## Cross-surface membership and card presentation
 
-## Feature roadmap
+**Integrated foundation:** authenticated, user/session-scoped membership and typed identities can
+represent Watchlist, Fresh and Leaving Soon independently. **Local/unpublished:** the two Movies
+surface implementations above use bounded asynchronous batches and existing reconciliation.
+Unknown, missing IDs, incomplete results and service failures are not confirmed absence. Do not
+perform network requests for each card or focus event; preserve existing native overlays.
 
-### Acquisition and library integrity
+**Deferred / requires decision:** expand to applicable movie and series surfaces, Collections,
+Suggestions, Home and related media; assess season/episode semantics only where supported. Consider
+availability, acquisition/request status, watched state and playback progress as separate facts.
+The current row is provisional: preserve simultaneous memberships and assess TV readability,
+placement, hierarchy and visibility preferences after broader coverage. Revalidate request counts,
+latency and actual Seerr-outage behavior; do not claim these were measured. Review upstream card
+customization `770714097ac70e103b403fa326d268578c7501e7` and Discover pager changes `3a51d229`
+before deciding how to extend the implementation. Neither is already incorporated by this plan.
 
-- Completed and emulator-accepted Downloads visual redesign: a sectioned poster-card grid with
-  acquisition overlays, progress activity, remaining-time presentation, and custom-page focus,
-  Back and Details-return behavior. Tracker membership and polling remain unchanged. Physical-TV
-  acceptance, Back across simultaneously populated sections, and live active-download animation/
-  countdown acceptance remain outstanding.
-- Continue real-world hardening of acquisition tracking and Jellyfin readiness.
-- Improve progress, completion feedback, and low-storage guidance.
-- Preserve contextual season-integrity evaluation from trusted expectations plus fresh Jellyfin and
-  acquisition evidence; do not introduce continuous whole-library auditing.
-- Consider separate Movies/Series Acquiring rows only after evaluating the existing Home surface.
+## Discovery, Fresh and Leaving Soon
 
-### Series completeness
+**Partial:** Discover already supports movie/series browsing, filtering and existing Seerr
+availability/request presentation. Continue assessing animation/anime, documentary, franchises,
+genre and decade/year browsing, and studio, network, streaming origin, country and language options.
+Filtering and totals must be correct before pagination; unsupported source fields are not silently
+invented. Whether to redesign the landing page or add new source tabs remains a product decision.
 
-- Add Continuing/Ended production status.
-- Improve More Seasons selection, availability filtering, and focus behavior.
-- Keep available and unavailable seasons in one coherent series experience.
+**Integrated:** Mosaic has Fresh and Leaving Soon destinations backed by Seerr-custom. Fresh is a
+rebuildable recent-candidate/release-history projection, not permanent Watchlist or acquisition
+state; source retention affects its visible history. Leaving Soon represents scheduled removal,
+not a per-season or watched-state guarantee. Each source owns its own eligibility and lifecycle.
+The operator-approved Leaving Soon scope closed the historical season-level projection concern
+without implementing that broader behavior; do not call it a delivered correction.
 
-### Watchlist
+**Partial / deferred:** native-first page and selected-header alignment, applicable filters/sorts,
+metadata/artwork, user-specific watched state, focus/Back, large-data performance and outage/refresh
+behavior need per-surface evidence. Seerr owns its datasets, retention and server-side filtering;
+backend query, snapshot and SQL changes require separate authorization. A local Fresh worktree
+contains historical uncommitted material; compare it with integrated behavior before reusing it.
 
-- Phase 6C is an operator-accepted, uncommitted local foundation candidate layered on the accepted
-  Phase 5 worktree: V2's existing session-scoped Watchlist membership read uses
-  the new selected-dimension `/media/membership` contract; the existing page
-  payload supplies optional Seerr availability status to `DiscoverItemCard`.
-  The shared Quick Request dialog gains passive movie Collection context from
-  its already-loaded details. No cross-surface badge rollout, membership
-  polling or original Watchlist replacement is included. Seerr `custom-v1.0.61`
-  is published and operator-reported deployed. The first physical-TV/Web run
-  passed 27/28; the corrected APK passed its 7/7 retest, accepting all 28
-  original scenarios across the two builds, not independently rerunning them
-  all on the corrected build. The ordinary-user Collections catalogue failure
-  came from Mosaic requiring administrative diagnostics omitted by the Seerr
-  response; the generated-client contract now makes them optional. Operator-run
-  administrator and ordinary-user read-only probes passed 20/20 membership
-  requests and both 88-result Collections catalogues. The earlier emulator ANR
-  did not recur, but its cause remains unknown. The 100-key proxy case, live
-  unknown state, wholly unowned collection membership, Fresh expiry/cold-cache
-  costs, same-numeric movie/TV production collision, PostgreSQL runtime, and
-  actual NAS image digest/backup status remain unverified. The operator has
-  separately approved a narrow release-visibility change: the original
-  Watchlist and V2 now coexist under the existing Seerr eligibility gate in
-  `defaultRelease`, and V2 renders as its destination rather than falling back
-  to Home. The accepted Phase 6C checkpoint is preserved separately. The
-  minified release variant and focused release routing test passed locally;
-  authenticated release-variant emulator checks R01–R08 passed. The operator
-  accepted the remaining physical-TV gap for this release-visibility delta and
-  authorized cumulative Phases 1–6C Development publication through the
-  protected PR pipeline. The accepted Phase 6C checkpoint remains unchanged;
-  hosted validation and release identities belong in the external publication
-  record, not in unverified local acceptance claims.
+## Collections and franchises
 
-- Phase 5B/5C is an uncommitted, operator-accepted native-first candidate: V2 reuses Discover's Genres multiselect, obtains lightweight localized TMDb definitions through the existing option cache, and sends exact-ID AND filters to Seerr before pagination. Independent media type is a backend/model constraint with no visible control. Physical-TV Phase 5 acceptance passed 40/40 checks; Mosaic publication remains separate.
+**Integrated / partly accepted:** Collections browsing and Details combine catalog context with
+availability and retain navigation/focus state. Operator-observed collection import into an existing
+or new collection updated membership and counts; this does not establish removal, final-anchor
+removal or post-removal transitions. The physical Back correction was accepted only for its traced
+member, poster, nested-return and remote scenarios. Other loading/error/dialog and deep-scroll
+cases require their own evidence.
 
-- The Seerr Phase 5A/5B/5C backend/Web dependency is published as PR #74 and `custom-v1.0.60` (merge `ff1c4029c523b2d3624a704fb754e0d8f768b9d2`). The operator reports it deployed, Seerr Web filtering working, and Mosaic V2 physical-TV filtering accepted 40/40. The actual NAS digest/backup status is not independently verified; Mosaic V2 is not published.
+**Partial:** Jellyfin, TMDb and Seerr identities, global counts, visible parts and current-user
+playability have distinct semantics. Unknown counts are not zero; unreleased members and nullable
+metadata need truthful presentation. Continue evaluating filtering, sorting, similar collections,
+configuration and restoration without assuming every count equals visible cards.
 
-- The earlier clean-build Hilt failure did not recur in isolated no-build-cache main and accepted-Phase-5 runs; its cause remains unknown, and hosted Full remains the publication gate. Independent deployed-API media-type verification still needs an authorized read-only session; source fixtures are not a live check.
+**Proposed:** surface wholly unavailable collections related to a Watchlist, add collection
+membership indicators and suggestions, and model wider franchises/shared universes with release or
+chronological viewing order. Their source of truth, identity, authorization and presentation remain
+open decisions; do not replace formal collection membership with inferred franchise relationships.
 
-- Watchlist V2 Phase 4 passed operator physical-TV presentation/interaction
-  25/25 and deployed-Seerr integration 5/5 (30/30 total, zero observed
-  failures). The Mosaic V2 candidate remains unpublished. Phase 5A adds
-  cross-media Documentary to its native category ribbon. All
-  Watchlist clients' Movies/Shows results now exclude genres 16 and 99;
-  the original Mosaic Watchlist keeps its four-button presentation;
-  backend publication and Phase 5 physical-TV acceptance have since passed;
-  Mosaic publication remains a separate gate.
-- Watchlist V2 retains personal pagination, session-scoped membership and
-  native page/Discover-detail actions. Personal identity and backend capability
-  failures remain explicit rather than becoming empty lists.
-- Publish the accepted native-first V2 destination, filtering and sorting through
-  the authorized PR and hosted-validation workflow. Grouping remains a
-  separate future design choice, not implicit Phase 6 scope.
-- Reuse watchlist membership on cards and across Discover, Collections, and Suggestions.
+## Requests, Downloads and acquisition
 
-### Collections and franchises
+**Integrated:** movie and series requests, season-aware request actions, a shared acquisition
+tracker, Home Acquiring and Downloads presentation connect request state to Jellyfin readiness.
+Downloads can navigate to an available exact TV season when safely identified. Ordinary Movies and
+Series grids remain Jellyfin-local rather than receiving synthetic acquiring items.
 
-- Combine locally available and unavailable collection items.
-- Reuse TMDB collection identity where appropriate.
-- Completed and operator-accepted Collections Details redesign (Phases 1-5): a collection
-  overview leads into a focus-driven member and Recommended Collections browser with stable grid
-  geometry, dynamic backdrops, authoritative availability, and exact Details-return restoration.
-  Collection-level genres and rating are derived conservatively from loaded members; no backend
-  change or focus-driven metadata request is required. Physical-TV acceptance remains outstanding.
-- Explore broader franchise relationships and release/chronological viewing orders.
+**Partial / pending acceptance:** continue real-world testing of pending/approval, queued,
+downloading, import/finalizing, error, cancellation, retry and completion paths, including TV
+seasons, replacements and navigation. The shared tracker discovers a bounded recent window plus
+known targeted items; it is not a complete request-membership oracle. G04 live import-to-ready and
+off-window transitions remain separate evidence gaps. A Seerr availability or progress signal does
+not itself establish playable Jellyfin content.
 
-### Discover
+**Deferred / proposed:** reliable completion feedback or notifications, low-storage warnings,
+optional separate Movies/Series Acquiring rows, broader progress indicators and request scheduling.
+Inspect actual byte/progress telemetry before considering fluid interpolation; display smoothing
+must stop when evidence stops and never change authoritative state. Higher-quality upgrades need
+genuinely supported profiles and an explicit action; they are not the same as missing-item requests.
+Reuse the existing tracker rather than adding a second polling loop.
 
-- Evolve the landing experience across movies, series, animation/anime, and franchises.
-- Add useful genre, decade, studio, network, country, and language browsing.
-- Surface local availability and request/acquisition state without duplicating state logic.
-- The standalone Fresh page candidate supports All, Movies, Shows, Animation, and Documentary
-  with typed cards, server pagination, sorting, and the existing Quick Request host. Runtime
-  acceptance and protected-main integration remain separate gates.
+## Series and persistent library integrity
 
-### Suggestions and automation
+**Integrated:** known local and Seerr seasons can appear together with placeholders, numeric season
+ordering, request-more-seasons and availability context. Trusted released-episode expectations are
+persisted separately from short-lived Downloads history. On series open or explicit refresh, the
+contextual integrity evaluation compares expectations with fresh Jellyfin playable episodes and
+current acquisition coverage. Missing episode numbers and incomplete status are recomputed, not
+persisted as a stale complete/incomplete verdict; a later evaluation clears a warning when content
+becomes playable. Do not infer identity or coverage from an ambiguous title or queue position.
 
-- Build availability-, watchlist-, collection-, and franchise-aware suggestions.
-- Design opt-in next-season acquisition with duplicate-request and specials safeguards.
-- Investigate quality-upgrade actions when higher profiles are genuinely available.
+**Partial:** review the More Seasons dialog's actionable filtering, duplicate selections,
+partially available seasons, exact requested scope, permissions and TV focus. Add Continuing/Ended
+production status if supported. The refreshed PR #1919 trial branch
+`refresh/pr-1919-missing-seasons` at `a471b1e42d9af9844b8afe6efc7859bbe39e3992` is separate from
+current main; compare its refinements before reuse rather than assuming either wholesale integration
+or absence of the existing feature.
 
-### Playback
+**Requires decision:** whether relevant Jellyfin library updates should trigger further contextual
+reevaluation, and whether a lightweight periodic check is justified. Neither is an approved
+whole-library crawler or background repair service. Preserve released-episode expectations after
+acquisition-history expiry, distinguish active coverage from genuinely missing content, and
+validate self-healing against fresh playable inventory.
 
-- Expand external-player resume, completion, progress, and chapter-thumbnail validation.
-- Preserve exact Jellyfin readiness and destination identity.
+## Suggestions and optional automation
 
-### External integrations
+**Proposed:** availability-, Watchlist-, collection- and franchise-aware suggestions, including
+continuing a franchise, newly available watched-list items, missing entries and the next season.
+Optional next-season acquisition would require explicit user opt-in, a completion threshold,
+duplicate/pending checks, specials safeguards and per-series control; no background automation is
+approved by this roadmap. Optional Trakt, IMDb, TMDb and other lists may support browse or import;
+decide import versus live synchronization and permissions before proposing implementation.
 
-- Operator-accepted native Seerr subtitle issue reporting: Movie and Series
-  Details, regular Season-card long-press, and exact Episode/Special Episode
-  actions use the current user's Seerr session, status and idempotent-issue
-  capabilities. Exact issue state controls submission; aggregate Series/Season
-  state is presentation-only. Physical Special Episode and status-service
-  outage acceptance remain outstanding; Stable publication is separate.
-- Investigate optional Trakt, IMDb, and TMDB list integrations.
-- Define import versus live synchronization and keep core Jellyfin use independent.
+## Playback, users and integration
 
-## Engineering direction
+**Integrated / needs targeted validation:** native and external playback coexist. Continue
+scenario-specific verification of resume, play-from-start, Continue Watching, watched state,
+progress, audio/subtitle preferences, chapter thumbnails, Direct Play/transcoding and multiple
+versions. Zidoo and SMB/external-player behavior is device-dependent; an absent dashboard session
+does not alone prove failed resume, and observed source behavior is not physical-device acceptance.
 
-- Centralize reusable media state incrementally rather than replacing all upstream models.
-- Keep the operator-accepted conditional custom-page focus boundary as a narrow maintenance
-  correction. Evaluate native Discover/Library browsing focus patterns separately before broader
-  simplification; loading/empty/error ownership and focus-restoration timing remain open questions.
-- Keep integrations optional and preserve graceful degradation.
-- Prefer native GitHub/Git/Gradle capabilities over custom lifecycle state.
-- Revisit performance, dependencies, security tooling, or cross-repository standardization only from
-  concrete evidence and separately approved scope.
-- Maintain one protected downstream integration branch and PR-only integration; do not introduce a
-  permanent staging branch without a demonstrated need.
+**Operator-reported deployment:** Jellyfin 12.4.0 and Seerr-custom v1.0.63 are deployed. This does
+not establish Mosaic compatibility for every API, player or device; validate affected scenarios
+without assuming the earlier Jellyfin 10.10.7 production baseline is current. Preserve per-user and
+per-server session isolation and fail safely on authentication or provider-identity ambiguity.
 
-## Major completed foundations
+**Separate future decisions:** avatar-to-Settings/update UX, minimalist login, fixed servers,
+Jellyfin/Seerr sign-in coordination, and changes to existing feature gates or inherited server-version
+restrictions. Investigations and desired outcomes do not authorize an authentication or navigation
+rewrite. Subtitle issue reporting uses exact selected scope and existing authenticated Seerr
+capabilities; special-episode and status-outage physical acceptance remain separate.
 
-- Protected PR-only integration with authoritative hosted validation and exact-tree main reuse.
-- Automatic change-aware Development Build → isolated Sign → Publish.
-- Zero-input exact-byte Stable Promotion and emergency Hold/forward-fix policy.
-- Managed upstream synchronization is retired in the Stage 1 maintenance candidate;
-  ordinary Git incorporation and human semantic review are described in [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
-- Permanent Mosaic repository, package, signer, updater, asset, URI, and presentation identity.
-- Android TV Home acquisition presentation, season-scoped state, and contextual integrity foundation.
+## TV interaction, stability and performance
 
-Acceptance chronology, measurements, incidents, SHAs, PRs, and run IDs remain available through
-[historical engineering records](history/README.md), not this roadmap.
+**Partly accepted:** shared CardGrid Back/Details-return and the conditional collection focus
+boundary passed bounded physical scenarios; do not generalize to all loading, empty, error, dialog,
+long-press or remote paths. Preserve drawer ownership, destination focus and scroll restoration.
+G14K long press remains a separate question. Check accessibility and simultaneous badges at TV
+distance when new presentation is proposed.
+
+**Open evidence:** G01 initialization attribution and physical-TV timing remain unresolved; the
+tested page-three prefetch deferral showed no repeatable benefit and is not an approved optimization.
+G04 and G29 transition gaps are listed above. An earlier SDK error-response leak was attributed in a
+bounded historical test; check the current dependency before treating it as a present defect.
+The earlier clean-build Hilt classpath failure did not recur in isolated clean checks, but its cause
+is unknown. See [observed issues](OBSERVED_MINOR_ISSUES.md) for the incomplete-badge flicker,
+Discover Search acquisition presentation and possible tracker-publication lag; a stale UI is not
+automatically a backend failure.
+
+**Deferred:** measure initial loading, pagination, request counts, invalidation, background work,
+memory and large-library behavior before choosing optimizations. Reuse existing diagnostics; do not
+turn source-derived estimates into measured performance claims.
+
+## Upstream and delivery
+
+Upstream incorporation may use ordinary full merges, selective cherry-picks or adapted changes
+after human review and separate authorization. Review Jellyfin Kotlin SDK migration, Android minimum
+version, build/dependency changes, native card customization, Discover pager and playback fixes
+against current downstream behavior and device compatibility. Do not assume all changes before a
+release boundary are compatible, and do not silently discard accepted downstream functionality.
+
+Protected-main validation, native auto-merge versus `-ReviewOnly`, Development publication, isolated
+signing, exact-byte Stable promotion and Hold/forward recovery are owned by the
+[documentation index](README.md) and its linked operating guides. Future update notifications,
+Settings organization, optional security/dependency/review tooling and store distribution are
+separate decisions driven by actual need; no new publication machinery is approved here.

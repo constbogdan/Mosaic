@@ -10,6 +10,26 @@ these observations to GitHub Issues requires a separate explicit decision.
 
 ## Open
 
+### Stabilization and acceptance boundaries
+
+- **G01, initialization:** the tested deferred page-three prefetch showed no repeatable benefit;
+  initialization cost and physical-TV attribution remain open. This is not a proven focus or
+  network defect, nor approval to remove useful page-two prefetch.
+- **G04, acquisition:** live import-to-Jellyfin-ready and off-window transitions need additional
+  evidence. Progress, Seerr availability and playable Jellyfin items are different facts.
+- **G14K, long press:** accepted CardGrid Back/Details-return scenarios do not establish this
+  independent interaction. **G29:** accepted collection import/count behavior does not establish
+  removal or last-anchor transitions.
+- **Back and focus:** the conditional custom-page boundary was accepted on bounded physical-TV
+  scenarios after the earlier published correction failed destination Back. Loading, empty,
+  error, dialog, deep-scroll and duplicate-callback scenarios remain separately unverified.
+- **G24, Leaving Soon:** the operator accepted the existing scope without implementing a broader
+  season-removal correction. This is not evidence that the larger projection was delivered.
+- **Historical SDK response handling:** a bounded investigation implicated a Jellyfin SDK error
+  response path, not necessarily the current dependency; sustained leakage was not demonstrated.
+  **Clean Hilt build:** a historical test-runtime classpath failure did not recur in isolated clean
+  checks; its original cause remains unknown. Neither observation alone proves a present defect.
+
 ### Series Details — Incomplete badge briefly flickers during initial load
 
 **Observed:** When navigating to a series page containing an incomplete season, the `Incomplete` badge can briefly appear, disappear, and then appear again as the page state and integrity reconciliation settle.

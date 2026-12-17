@@ -18,8 +18,8 @@ It is not currently distributed through an app store.
 4. If Android blocks installation, return to the per-application install permission and confirm
    that the application opening the APK is allowed to install unknown apps.
 
-Mosaic requires Android 6+ or Fire TV OS 6+ and a reachable Jellyfin server. The root README records
-the currently tested Jellyfin versions.
+Mosaic requires Android 6+ or Fire TV OS 6+ and a reachable Jellyfin server. Compatibility with a
+particular Jellyfin version and device depends on the features used and available runtime evidence.
 
 ## Updates
 
@@ -51,8 +51,15 @@ configured or is temporarily unavailable.
 When configured, Seerr extends the user experience with discovery, requests, watchlist state,
 acquisition progress, and information about content not yet available in Jellyfin. For full
 compatibility, configure Seerr itself to integrate with the same Jellyfin server used by Mosaic.
-Mosaic is generally tested with the latest stable Seerr release; older releases may not behave as
-expected.
+Some Mosaic-specific capabilities require a compatible Seerr-custom version; availability varies
+with the server version, configured integration, account and permissions.
+
+With a compatible configured Seerr-custom server and an eligible account, Mosaic offers original
+Watchlist and Watchlist V2 destinations, Fresh, Leaving Soon, Collections and Downloads. Watchlist V2
+offers category and genre filters, sorting and View Options. Catalog availability does not always
+mean that a title is already playable in your Jellyfin library. Report Subtitle Issue is available
+from supported media actions when the Seerr server and account support it. Available actions and
+results depend on configuration and permissions.
 
 ## Troubleshooting
 
@@ -78,21 +85,18 @@ Seerr is unavailable.
 Use Stable for normal consumption. Use Development only when you intentionally want newer testing
 builds and accept more frequent change.
 
-### Report a problem
+### Diagnosing a problem
 
-Search existing [Mosaic issues](https://github.com/constbogdan/Mosaic/issues) first. A useful report
-includes the Mosaic version and channel, Android TV or Fire TV model and OS version, Jellyfin and
-Seerr versions where relevant, reproduction steps, expected and observed behavior, and screenshots
-or logs that do not contain credentials.
-
-Contributors proposing a fix should continue with [Contributing](../CONTRIBUTING.md), the
-[developer guide](../DEVELOPMENT.md), and the [engineering documentation index](README.md).
+Record the Mosaic version and channel, device and OS version, relevant Jellyfin and Seerr versions,
+reproduction steps and expected and observed behavior. Remove credentials and personal information
+from any logs or screenshots before sharing them. Mosaic is a personal project without guaranteed
+public support. Developer guidance is in the [documentation index](README.md).
 
 ## GitHub Wiki boundary
 
 Mosaic does not currently maintain a separate Wiki source tree. A future GitHub Wiki may provide
 short user-facing copies or navigation for installation, channels, Seerr setup, troubleshooting,
-and contributor orientation. Publishing it requires a separate explicit operator action.
+and development orientation. Publishing it requires a separate explicit operator action.
 
 A Wiki must link to this versioned guide for user behavior and to the repository documentation
 index for engineering contracts. It must not independently define validation, exact-tree evidence,

@@ -1,7 +1,6 @@
 # Mosaic developer's guide
 
-See the [Contributing](CONTRIBUTING.md) guide for general contribution information and the
-[engineering documentation index](docs/README.md) for repository workflows and architecture.
+See the [engineering documentation index](docs/README.md) for repository workflows and architecture.
 Before publishing a change, follow [safe pull-request preparation](docs/PREPARE_PR.md). The
 [validation architecture](docs/VALIDATION.md) defines local feedback and authoritative hosted
 validation; this guide covers development setup rather than those operating contracts.
@@ -24,9 +23,18 @@ The app uses:
 
 ## Getting started
 
-We follow GitHub's fork & pull request model for contributions.
+### Worktree lifecycle
 
-After forking and cloning your fork, you can import the project into Android Studio.
+Prefer one primary checkout when no isolated task is active. Use an additional worktree when it
+materially improves isolation, and preserve unrelated changes and unpublished checkpoints. After
+integration and main validation, inspect the task worktree for unique source, documentation and
+acceptance evidence before recommending cleanup. Remove a worktree only with explicit operator
+authorization; worktree removal, local branch deletion and remote branch deletion are separate
+decisions. An unpublished branch can be preserved in repository history without retaining a
+permanent extra working directory, provided its commits and necessary evidence are safely retained.
+
+Import the repository into Android Studio. Changes are developed on a dedicated branch and
+integrated through a pull request after explicit operator authorization.
 
 ### Development environment
 

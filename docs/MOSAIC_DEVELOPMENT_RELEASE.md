@@ -82,7 +82,7 @@ No contiguous-version promise is introduced; skipped commits may create version-
 because the existing deterministic commit-derived allocator is unchanged. Exact-main and
 superseded-main guards, signing/provenance isolation, recovery, Stable exact-byte
 promotion, `Mosaic-release.apk`, `mosaic-release.json`, and updater version semantics are
-also unchanged. See [the Item 6 tracker](ITEM_6_CONSOLIDATION_CHECKLIST.md#implementation-checkpoints)
+also unchanged. See [the historical Item 6 tracker](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/ITEM_6_CONSOLIDATION_CHECKLIST.md#implementation-checkpoints)
 for offline evidence and the minimum live acceptance test.
 
 ## Historical: I05 Actions presentation and diagnostics
@@ -106,7 +106,7 @@ installer; no alias or historical release metadata is migrated.
 
 Authoritative main CI also retains its existing Release R8 mapping as a separate compressed
 seven-day Actions diagnostic, with source/version/build/run and mapping hash metadata.
-No rebuild or public Release asset is added. See the [I05 ledger](ITEM_6_I05_PRESENTATION.md)
+No rebuild or public Release asset is added. See the [historical I05 ledger](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/ITEM_6_I05_PRESENTATION.md)
 for the name inventory and concrete deferred alias/title/backfill plans. I05 is offline
 validated in this historical checkpoint; later hosted checkpoints accepted the surviving
 skip/publication/native-rerun/mapping contracts.

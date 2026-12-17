@@ -47,6 +47,14 @@ def assert_semantic_scope(test_case, result, path_count, release_relevance, risk
 
 
 class PreparePrFixtureTest(unittest.TestCase):
+    def test_repository_pr_template_contains_useful_review_information_without_ai_disclosure(self):
+        template = (ROOT / ".github/pull_request_template.md").read_text(encoding="utf-8")
+        for heading in ("## Description", "### Related issues", "### Testing", "### Review-sensitive areas", "## Screenshots"):
+            self.assertIn(heading, template)
+        self.assertNotIn("AI or LLM usage", template)
+        self.assertNotIn("Disclose applicable assistance", template)
+        self.assertNotIn("without AI assistance", template)
+
     def test_fixture_git_transport_is_private_and_configuration_isolated(self):
         hostile = isolated_git_environment(
             {
@@ -614,6 +622,10 @@ raise SystemExit(2)
                         body.index("<summary>Confirmed paths (1)</summary>"))
         self.assertIn("Expected hosted path: Non-Android authoritative validation.", body)
         self.assertIn("Development APK: not required", body)
+        self.assertIn("## Validation and release", body)
+        self.assertNotIn("## AI or LLM usage", body)
+        self.assertNotIn("Disclose applicable assistance", body)
+        self.assertNotIn("without AI assistance", body)
 
     def test_expected_hosted_path_uses_existing_policy_for_android(self):
         self.git("restore", "--", "file.txt")
@@ -686,7 +698,8 @@ raise SystemExit(2)
     def test_review_only_new_pr_uses_shared_publication_without_merge(self):
         head = self.commit_current_worktree()
         self.prepare("Audit")
-        result = self.prepare("Publish", "-ReviewOnly", env=self.fake_publish_env(), check=False)
+        env = self.fake_publish_env()
+        result = self.prepare("Publish", "-ReviewOnly", env=env, check=False)
         self.assertEqual(0, result.returncode, normalized_native_output(result))
         self.assertIn("Publication: REVIEW ONLY", result.stdout)
         self.assertIn("Auto-merge: DISABLED", result.stdout)
@@ -695,6 +708,13 @@ raise SystemExit(2)
         self.assertEqual(head, self.remote_head())
         self.assertEqual([], self.auto_merge_commands())
         self.assertTrue(any(x[:2] == ["pr", "create"] for x in self.fake_trace("gh")))
+        body = (Path(env["FAKE_GH_STATE"]) / "pr-body.md").read_text(encoding="utf-8")
+        self.assertIn("## What changed", body)
+        self.assertIn("## Validation and release", body)
+        self.assertIn("Not rerun for the already-committed clean scope", body)
+        self.assertNotIn("## AI or LLM usage", body)
+        self.assertNotIn("Disclose applicable assistance", body)
+        self.assertNotIn("without AI assistance", body)
 
     def test_review_only_existing_and_draft_pr_are_reused_without_merge(self):
         head = self.commit_current_worktree()

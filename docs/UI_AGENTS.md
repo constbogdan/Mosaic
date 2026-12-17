@@ -19,6 +19,8 @@ or handoff rules.
   place important content outside TV safe areas.
 - When a row disappears, preserve a predictable adjacent destination rather than leaving focus on a
   removed node.
+- Preserve Back ownership, exact destination return, stable focus and scroll anchors, and drawer or
+  dialog precedence. Loading, empty, retry and error states need reachable focus of their own.
 
 ## Product state presentation
 
@@ -39,6 +41,9 @@ or handoff rules.
   on explicit transient or discovery surfaces.
 - Avoid adding a second visual language for downstream features. New assets and presentation should
   fit Mosaic's established icon, banner, and typography system.
+- Provide visible feedback for enabled actions, maintain TV-distance readability, and preserve
+  native overlays and user display preferences. Avoid unnecessary dialogs and focus-driven network
+  calls. Presentation must not convert unknown data into an affirmative or negative fact.
 
 ## Validation
 

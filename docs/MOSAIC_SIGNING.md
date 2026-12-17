@@ -61,7 +61,7 @@ summaries remain distinct from the standalone diagnostic. No signer, package, En
 key handling, verification or source identity changes. The zero-input diagnostic and its
 presentation are implemented and hosted validated; any future natural visual observation is
 opportunistic rather than a completion gate. Prior signing evidence below remains historical.
-See the [I05 presentation ledger](ITEM_6_I05_PRESENTATION.md).
+See the [historical I05 presentation ledger](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/ITEM_6_I05_PRESENTATION.md).
 
 Evidence supplied by the user from successful hosted execution and independent local
 verification; this documentation checkpoint did not rerun signing or inspect private
@@ -408,7 +408,7 @@ The existing editable Update URL chooses the channel or custom endpoint; there i
 new channel toggle. One resolver converts GitHub web URLs to API metadata requests
 for update checks, the installer APK selection and installed-version notes. Legacy
 bundled stable defaults migrate; other custom URLs remain overrides. See the
-[the preserved pre-D5 handoff](history/CODEX_HANDOFF_PRE_D5.txt).
+[the preserved pre-D5 handoff](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/history/CODEX_HANDOFF_PRE_D5.txt).
 
 New downstream publication exposes only the canonical universal `Mosaic-release.apk` plus
 `mosaic-release.json`; ABI/debug Gradle outputs are not public updater aliases.

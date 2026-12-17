@@ -22,8 +22,12 @@ mark the currently authenticated Stable release as a prerelease so `/releases/la
 advertises it, while preserving its tag, assets, bytes, and provenance. There is no rollback,
 repoint, unhold, or mutation of an old published APK. Recovery is a higher-version forward fix on
 protected main, automatic Development publication, and deliberate promotion of that exact corrected
-build. [I07](I07_PUBLISHED_RELEASE_REMEDIATION.md) owns the decision rationale; this document owns
-the current operation.
+build. Hold is containment, not a tested downgrade, installed-app rollback, or application-data
+recovery mechanism. Devices already on a held version remain on it until a newer valid update is
+installed; if the updater is broken, use a correctly signed higher-version APK without clearing data.
+Hold refuses a repeated operation that would cascade to an older Stable while a newer held Stable
+exists. Historical rationale is available in the revision-pinned
+[I07 decision](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/I07_PUBLISHED_RELEASE_REMEDIATION.md).
 
 Failures remain fail closed. Retry the zero-input promotion only after inspecting the current state;
 matching drafts may resume and completed identical publication is idempotent, but conflicting,
@@ -129,7 +133,7 @@ Successful publication leads with `Mosaic v1.0.N released`, followed by the actu
 Stable Release and authenticated comparison links. Exact candidate/source/digest/build-run
 provenance stays in collapsed technical details. API name
 `v1.0.N`, workflow path, verification/publisher separation, manual authorization and assets remain
-unchanged. Historical bodies are not changed. See the [I05 ledger](ITEM_6_I05_PRESENTATION.md).
+unchanged. Historical bodies are not changed. See the [historical I05 ledger](https://github.com/constbogdan/Mosaic/blob/0667065c579316f066ab1e87588817315168988c/docs/ITEM_6_I05_PRESENTATION.md).
 
 New Stable bodies lead with the Mosaic product identity and verified Stable state. When an
 older valid Stable exists, the publisher derives its immutable `mosaic-v1.0.N` tag from the same
