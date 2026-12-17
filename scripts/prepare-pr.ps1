@@ -11,6 +11,7 @@ param(
     [switch]$ConfirmScope,
     [switch]$ConfirmCommit,
     [switch]$ConfirmPublish,
+    [switch]$ReviewOnly,
     [switch]$NoFetch,
     [switch]$NonInteractive
 )
@@ -284,9 +285,12 @@ function Get-AuthenticatedPullRequest(
     $view = Invoke-Gh -CommandPath $GhPath -Arguments @(
         'pr', 'view', [string]$Summary.number,
         '--repo', $Repository,
-        '--json', 'number,url,state,isDraft,baseRefName,headRefName,headRefOid,headRepository,headRepositoryOwner,autoMergeRequest,mergedAt'
+        '--json', 'number,url,state,isDraft,baseRefName,headRefName,headRefOid,headRepository,headRepositoryOwner,autoMergeRequest,mergedAt,statusCheckRollup'
     )
     $pullRequest = ConvertFrom-GhJson $view 'pull-request'
+    if (-not $pullRequest.PSObject.Properties['autoMergeRequest']) {
+        throw 'GitHub did not provide auto-merge state; publication cannot be verified.'
+    }
     if ($pullRequest.number -ne $Summary.number -or $pullRequest.url -ne $Summary.url) {
         throw 'GitHub returned a different PR identity than the unique published candidate.'
     }
@@ -308,6 +312,25 @@ function Get-AuthenticatedPullRequest(
     }
     Write-PrepareLog "Authenticated PR #$($pullRequest.number). Repository=$Repository Base=$($pullRequest.baseRefName) Head=$($pullRequest.headRefName) HeadOid=$($pullRequest.headRefOid) Draft=$($pullRequest.isDraft)"
     return $pullRequest
+}
+
+function Assert-ReviewOnlyPullRequest([string]$GhPath, [string]$Repository, [object]$Summary, [string]$Branch, [string]$Head) {
+    $pr = Get-AuthenticatedPullRequest $GhPath $Repository $Summary $Branch $Head
+    if ($null -ne $pr.autoMergeRequest) {
+        throw 'Review-only publication refused: this PR has auto-merge enabled. Disable it explicitly on GitHub, then retry; the tool will not disable it.'
+    }
+    return $pr
+}
+
+function Get-OpenPullRequests([string]$GhPath, [string]$Repository, [string]$Branch) {
+    $result = Invoke-Gh -CommandPath $GhPath -Arguments @('pr', 'list', '--repo', $Repository, '--head', $Branch, '--state', 'open', '--json', 'number,url,isDraft,headRefOid') -AllowFailure
+    if ($result.ExitCode -ne 0) { throw "GitHub CLI could not inspect existing PRs:`n$($result.Output -join [Environment]::NewLine)" }
+    $value = ($result.Output -join "`n").Trim()
+    if (-not $value) { throw 'GitHub CLI returned no pull-request list; cannot verify publication state.' }
+    if (-not $value.StartsWith('[')) { throw 'GitHub CLI returned a non-list pull-request response; cannot verify publication state.' }
+    try { $parsed = ConvertFrom-Json -InputObject $value; $items = @($parsed | ForEach-Object { $_ }) } catch { throw 'GitHub CLI returned invalid pull-request list JSON.' }
+    if ($items.Count -gt 1) { throw 'Multiple open PRs match the published branch; refusing ambiguous PR identity.' }
+    return $items
 }
 
 function Enable-NativeAutoMerge(
@@ -1009,21 +1032,38 @@ function Invoke-Publish([object]$Preflight, [object]$State) {
     $branch = $Preflight.Branch
     $originUrl = Get-GitText @('remote', 'get-url', $config.OriginRemote)
     $slug = Get-RepositorySlug $originUrl
+    $mode = if ($ReviewOnly) { 'REVIEW ONLY' } else { 'AUTO-MERGE' }
+    Write-Host "Publication: $mode; Repository: $slug; Target: $($config.BaseBranch); Branch: $branch; Commit: $($State.commit)"
     $remoteRef = "refs/heads/$branch"
     $remoteQuery = Invoke-Git -Arguments @('ls-remote', '--heads', $config.OriginRemote, $remoteRef) -AllowFailure
     if ($remoteQuery.ExitCode -ne 0) { throw 'Could not inspect the remote branch safely.' }
     $remoteExists = [bool](($remoteQuery.Output -join '').Trim())
+    if ($ReviewOnly) {
+        $beforePush = @(Get-OpenPullRequests $gh.Source $slug $branch)
+        if ($beforePush.Count -gt 0) {
+            if (-not $remoteExists) { throw 'Existing PR has no matching remote branch; refusing publication.' }
+            $remoteHead = (($remoteQuery.Output | Select-Object -First 1) -split '\s+')[0]
+            Assert-ReviewOnlyPullRequest $gh.Source $slug $beforePush[0] $branch $remoteHead | Out-Null
+        }
+    }
     if ($remoteExists) {
         $remoteCommit = (($remoteQuery.Output | Select-Object -First 1) -split '\s+')[0]
         Invoke-Git -Arguments @('fetch', '--no-tags', $config.OriginRemote, $remoteRef) | Out-Null
         $fastForward = Invoke-Git -Arguments @('merge-base', '--is-ancestor', $remoteCommit, 'HEAD') -AllowFailure
         if ($fastForward.ExitCode -ne 0) { throw 'Remote branch is divergent or ahead; publication would require a force push. Refusing.' }
+        if ($ReviewOnly) {
+            $lastCheck = @(Get-OpenPullRequests $gh.Source $slug $branch)
+            if ($beforePush.Count -and (-not $lastCheck.Count -or $beforePush[0].number -ne $lastCheck[0].number)) { throw 'Existing PR identity changed before push; refusing publication.' }
+            if ($lastCheck.Count) { Assert-ReviewOnlyPullRequest $gh.Source $slug $lastCheck[0] $branch $remoteCommit | Out-Null }
+        }
         $pushResult = Invoke-Git -Arguments @('push', $config.OriginRemote, $branch)
         if (-not $script:conciseMode) { $pushResult.Output | ForEach-Object { Write-Host $_ } }
     } else {
+        if ($ReviewOnly -and @(Get-OpenPullRequests $gh.Source $slug $branch).Count) { throw 'An existing PR appeared before the first push; retry after verifying its state.' }
         $pushResult = Invoke-Git -Arguments @('push', '-u', $config.OriginRemote, $branch)
         if (-not $script:conciseMode) { $pushResult.Output | ForEach-Object { Write-Host $_ } }
     }
+    $script:branchPushCompleted = $true
 
     $prResult = $null
     $existingResult = Invoke-Gh -CommandPath $gh.Source -Arguments @('pr', 'list', '--repo', $slug, '--base', $config.BaseBranch, '--head', $branch, '--state', 'open', '--json', 'number,url,isDraft,headRefOid') -AllowFailure
@@ -1053,12 +1093,29 @@ function Invoke-Publish([object]$Preflight, [object]$State) {
         if ($existingPullRequests.Count -ne 1) { throw 'Expected exactly one open PR after creation; refusing ambiguous PR identity.' }
     }
     $pullRequest = $existingPullRequests[0]
+    if ($ReviewOnly -and $beforePush.Count -and $pullRequest.number -ne $beforePush[0].number) { throw 'Published PR identity changed after preflight; inspect remote state before retrying.' }
     $openLink = Format-MosaicTerminalLink '[open]' ([string]$pullRequest.url) ([string]$pullRequest.url)
     Write-Host "PR #$($pullRequest.number) $prDisposition  $openLink"
-    $autoMergeResult = Enable-NativeAutoMerge $gh.Source $slug $pullRequest $branch $State.commit
-    if ($script:conciseMode) { Write-Host 'Auto-merge: ENABLED' }
-    if (-not $script:conciseMode) { Write-Host 'GitHub will merge only after required protection succeeds.' }
-    Write-Host 'Required CI / Full validation: PENDING'
+    if ($ReviewOnly) {
+        $verified = Assert-ReviewOnlyPullRequest $gh.Source $slug $pullRequest $branch $State.commit
+        $autoMergeResult = 'disabled'
+        Write-Host 'Auto-merge: DISABLED'
+        if ($verified.isDraft) { Write-Host 'PR remains Draft; no readiness change was made.' }
+        Write-Host 'Merge: Awaiting operator approval'
+    } else {
+        $autoMergeResult = Enable-NativeAutoMerge $gh.Source $slug $pullRequest $branch $State.commit
+        if ($script:conciseMode) { Write-Host 'Auto-merge: ENABLED' }
+        if (-not $script:conciseMode) { Write-Host 'GitHub will merge only after required protection succeeds.' }
+    }
+    if ($ReviewOnly) {
+        $fullChecks = @($verified.statusCheckRollup | Where-Object { $_.name -ceq 'Full validation' })
+        if ($fullChecks.Count -eq 1) {
+            $checkState = if ($fullChecks[0].conclusion) { $fullChecks[0].conclusion } else { $fullChecks[0].status }
+            if ($checkState) { Write-Host "Required CI / Full validation: $checkState" }
+            else { Write-Host 'Required CI / Full validation: unavailable; verify on GitHub' }
+        } else { Write-Host 'Required CI / Full validation: unavailable or ambiguous; verify on GitHub' }
+    }
+    else { Write-Host 'Required CI / Full validation: PENDING' }
     if (-not $script:validationPlan) { $script:validationPlan = Get-PrepareValidationPlan @($State.publicationPaths) }
     $expectedHostedPath = Get-ExpectedHostedPath $script:validationPlan
     Write-Host "Expected path: $expectedHostedPath"
@@ -1075,6 +1132,7 @@ function Invoke-Publish([object]$Preflight, [object]$State) {
 
 try {
     Set-Location -LiteralPath $repoRoot
+    if ($ReviewOnly -and $Phase -notin @('Guided', 'Publish')) { throw '-ReviewOnly is supported only with Guided or -Phase Publish; audit and validation phases do not publish.' }
     if ($NoFetch -and -not $NonInteractive) { throw '-NoFetch is reserved for isolated non-interactive testing.' }
     $refresh = $Phase -in @('Guided', 'Validate', 'Publish')
     $preflight = Assert-Preflight -RefreshBase:$refresh
@@ -1104,6 +1162,7 @@ try {
     $script:prepareFailed = $true
     Write-PrepareLog "FAILED: $($_.Exception.Message)"
     Complete-PrepareStage -Status 'FAIL'
+    if ($script:branchPushCompleted) { Write-Host 'The branch push completed, but PR publication or verification failed. Inspect the remote branch and PR state before retrying; auto-merge state is not confirmed.' }
     Write-Error $_.Exception.Message
     $global:LASTEXITCODE = 1
     exit 1

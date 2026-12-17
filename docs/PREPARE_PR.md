@@ -20,6 +20,16 @@ From a purpose-specific branch rooted in current `origin/main`:
 
 After that one publication authorization, the script performs preflight, audits the complete eventual PR scope, runs cheap local feedback, verifies snapshot stability, stages only the exact scope, verifies the staged tree, generates a Conventional Commit title, commits, verifies the committed tree, safely pushes, and delegates existing-PR lookup or PR creation to authenticated GitHub CLI. It then authenticates the exact ordinary PR and published head and asks GitHub to enable native merge-commit auto-merge. Authoritative integration validation and merge timing remain owned by GitHub. The script does not ask routine scope, local-check, stage, title, commit, push, PR, or merge questions when policy provides one safe answer.
 
+To publish the same audited candidate for explicit human merge approval instead, request review-only publication and run:
+
+``` powershell
+.\scripts\prepare-pr.ps1 -ReviewOnly
+```
+
+The advanced equivalent is `-Phase Publish -ReviewOnly`. The default remains auto-merge. Review-only checks an existing PR before pushing and verifies the published PR afterwards; it never requests a merge or changes Draft status. A new PR is ready for review, not Draft. If an existing PR has auto-merge enabled, explicitly disable it on GitHub before retrying; the script will not disable it. `-ReviewOnly` is invalid with non-publishing phases. Each publishing invocation requires explicit operator authorization for its selected mode.
+
+GitHub provides no atomic operation binding an ordinary Git push to a PR's disabled auto-merge state. Another actor can enable auto-merge between checks; coordinate access and check GitHub before approving integration. If a push succeeds but creation or verification fails, inspect the remote branch and PR state before retrying. Never infer that auto-merge is disabled when verification fails.
+
 A clean branch that is already ahead of `origin/main` is also valid publication input. Prepare-pr
 audits every branch-only commit and changed path as the complete PR scope, records the exact existing
 `HEAD` and `HEAD^{tree}`, and skips local checks, staging, and commit creation that apply only to
