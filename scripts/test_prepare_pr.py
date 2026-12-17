@@ -388,7 +388,7 @@ def view():
     head_repository = repository
     if mode == \"wrong_repo\":
         head_repository = \"someone/Wholphin\"
-    return {
+    result = {
         \"number\": 63,
         \"url\": \"https://example.invalid/pr/63\",
         \"state\": state,
@@ -400,17 +400,23 @@ def view():
         \"headRepositoryOwner\": {\"login\": head_repository.split(\"/\", 1)[0]},
         \"autoMergeRequest\": (
             {\"mergeMethod\": \"SQUASH\" if mode == \"wrong_auto_method\" else \"MERGE\"}
-            if mode in {\"already_enabled\", \"wrong_auto_method\"} or armed.exists()
+            if mode in {\"already_enabled\", \"wrong_auto_method\"} or (mode == \"enabled_later\" and view_count > 1) or (mode == \"enabled_after_push\" and view_count > 2) or armed.exists()
             else None
         ),
         \"mergedAt\": merged_at,
+        \"statusCheckRollup\": [{\"name\": \"Full validation\", \"status\": \"IN_PROGRESS\", \"conclusion\": \"\"}],
     }
+    if mode == \"missing_auto_state\":
+        del result[\"autoMergeRequest\"]
+    return result
 
 
 if args[:2] == [\"auth\", \"status\"]:
     raise SystemExit(0)
 if args[:2] == [\"pr\", \"list\"]:
-    if mode == \"create\" and not created.exists():
+    if mode == \"invalid_list\":
+        print(\"null\")
+    elif mode in {\"create\", \"create_failure\"} and not created.exists():
         print(\"[]\")
     elif mode == \"ambiguous\":
         print(json.dumps([summary(), summary(64)]))
@@ -418,6 +424,9 @@ if args[:2] == [\"pr\", \"list\"]:
         print(json.dumps([summary()]))
     raise SystemExit(0)
 if args[:2] == [\"pr\", \"create\"]:
+    if mode == \"create_failure\":
+        print(\"fixture create failure\", file=sys.stderr)
+        raise SystemExit(1)
     body_file = Path(args[args.index(\"--body-file\") + 1])
     (state_dir / \"pr-body.md\").write_text(
         body_file.read_text(encoding=\"utf-8-sig\"), encoding=\"utf-8\"
@@ -673,6 +682,77 @@ raise SystemExit(2)
             reviewed_head,
             merge_commands[0][merge_commands[0].index("--match-head-commit") + 1],
         )
+
+    def test_review_only_new_pr_uses_shared_publication_without_merge(self):
+        head = self.commit_current_worktree()
+        self.prepare("Audit")
+        result = self.prepare("Publish", "-ReviewOnly", env=self.fake_publish_env(), check=False)
+        self.assertEqual(0, result.returncode, normalized_native_output(result))
+        self.assertIn("Publication: REVIEW ONLY", result.stdout)
+        self.assertIn("Auto-merge: DISABLED", result.stdout)
+        self.assertIn("Required CI / Full validation: IN_PROGRESS", result.stdout)
+        self.assertIn("Awaiting operator approval", result.stdout)
+        self.assertEqual(head, self.remote_head())
+        self.assertEqual([], self.auto_merge_commands())
+        self.assertTrue(any(x[:2] == ["pr", "create"] for x in self.fake_trace("gh")))
+
+    def test_review_only_existing_and_draft_pr_are_reused_without_merge(self):
+        head = self.commit_current_worktree()
+        self.prepare("Audit")
+        for mode in ("existing", "draft"):
+            with self.subTest(mode=mode):
+                result = self.prepare("Publish", "-ReviewOnly", env=self.fake_publish_env(remote_sha=head, pr_mode=mode, scenario=mode), check=False)
+                self.assertEqual(0, result.returncode, normalized_native_output(result))
+                self.assertIn("Auto-merge: DISABLED", result.stdout)
+                if mode == "draft":
+                    self.assertIn("remains Draft", result.stdout)
+                self.assertEqual([], self.auto_merge_commands(mode))
+                self.assertFalse(any(x[:2] in (["pr", "create"], ["pr", "ready"]) for x in self.fake_trace("gh", mode)))
+
+    def test_review_only_refuses_enabled_or_mismatched_pr_before_push(self):
+        head = self.commit_current_worktree()
+        remote_before = self.git("rev-parse", f"{head}^").stdout.strip()
+        self.prepare("Audit")
+        for mode in ("already_enabled", "missing_auto_state", "invalid_list", "enabled_later", "wrong_repo", "wrong_base", "wrong_head_branch", "wrong_head_sha"):
+            with self.subTest(mode=mode):
+                result = self.prepare("Publish", "-ReviewOnly", env=self.fake_publish_env(remote_sha=remote_before, pr_mode=mode, scenario=mode), check=False)
+                self.assertNotEqual(0, result.returncode, normalized_native_output(result))
+                self.assertEqual(remote_before, self.remote_head())
+                self.assertEqual([], self.auto_merge_commands(mode))
+
+    def test_review_only_reports_post_push_drift(self):
+        head = self.commit_current_worktree()
+        self.prepare("Audit")
+        result = self.prepare(
+            "Publish", "-ReviewOnly",
+            env=self.fake_publish_env(remote_sha=head, pr_mode="enabled_after_push"),
+            check=False,
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("branch push completed", result.stdout)
+        self.assertNotIn("Auto-merge: DISABLED", result.stdout)
+        self.assertEqual([], self.auto_merge_commands())
+
+    def test_review_only_reports_partial_publication_after_create_failure(self):
+        head = self.commit_current_worktree()
+        self.prepare("Audit")
+        result = self.prepare(
+            "Publish", "-ReviewOnly",
+            env=self.fake_publish_env(pr_mode="create_failure"),
+            check=False,
+        )
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(head, self.remote_head())
+        self.assertIn("branch push completed", result.stdout)
+        self.assertNotIn("Auto-merge: DISABLED", result.stdout)
+        self.assertEqual([], self.auto_merge_commands())
+
+    def test_review_only_rejects_nonpublishing_phases(self):
+        for phase in ("Audit", "Validate", "Stage", "Commit"):
+            with self.subTest(phase=phase):
+                result = self.prepare(phase, "-ReviewOnly", check=False)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("-ReviewOnly is supported only", normalized_native_output(result))
 
     def test_committed_only_multiple_commits_retain_complete_scope(self):
         self.commit_current_worktree("docs: first committed change")
@@ -961,6 +1041,12 @@ raise SystemExit(2)
         self.assertEqual(0, result.returncode, normalized_native_output(result))
         self.assertEqual(tree, self.git("rev-parse", "HEAD^{tree}").stdout.strip())
         self.assertEqual([first, upstream], self.git("show", "-s", "--format=%P", "HEAD").stdout.split())
+        published = self.prepare("Publish", "-ReviewOnly", env=self.fake_publish_env(), check=False)
+        self.assertEqual(0, published.returncode, normalized_native_output(published))
+        self.assertEqual(merge, self.remote_head())
+        self.assertEqual(tree, self.git("rev-parse", "HEAD^{tree}").stdout.strip())
+        self.assertEqual([first, upstream], self.git("show", "-s", "--format=%P", "HEAD").stdout.split())
+        self.assertEqual([], self.auto_merge_commands())
 
     def test_local_check_mutation_refuses_before_staging(self):
         self.prepare("Audit")
