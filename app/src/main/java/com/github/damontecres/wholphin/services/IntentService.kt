@@ -11,7 +11,7 @@ import com.github.damontecres.wholphin.ui.detail.series.SeasonEpisodeIds
 import com.github.damontecres.wholphin.ui.nav.Destination
 import kotlinx.coroutines.flow.first
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
@@ -30,7 +30,7 @@ class IntentService
             Timber.v("Parsing intent %s", intent)
             Timber.v("Intent extras: %s", intent.extras)
             Timber.v("Intent data: %s", intent.data)
-            val action = intent.action ?: intent.data?.host
+            val action = intent.data?.takeIf { it.scheme == "mosaic" }?.host ?: intent.action
             if (
                 intent.getStringParam(INTENT_ITEM_TYPE) == null &&
                 (action == Intent.ACTION_MAIN || action.isNullOrBlank())
@@ -63,7 +63,7 @@ class IntentService
             val item =
                 itemId?.let {
                     try {
-                        api.userLibraryApi
+                        api.libraryApi
                             .getItem(itemId)
                             .content
                             .let { BaseItem(it) }
@@ -155,10 +155,10 @@ class IntentService
             }
         }
 
-        private fun Intent.getStringParam(key: String) = getStringExtra(key) ?: data?.getQueryParameter(key)
+        private fun Intent.getStringParam(key: String) = getStringExtra(key) ?: data?.takeIf { it.isHierarchical }?.getQueryParameter(key)
 
         private fun Intent.getLongParam(key: String) =
-            getLongExtra(key, -1).takeIf { it >= 0 } ?: data?.getQueryParameter(key)?.toLongOrNull()
+            getLongExtra(key, -1).takeIf { it >= 0 } ?: data?.takeIf { it.isHierarchical }?.getQueryParameter(key)?.toLongOrNull()
 
         private fun getDestinationFromChannel(intent: Intent): Destination? =
             intent.let {

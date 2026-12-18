@@ -29,6 +29,10 @@ own authority.
 
 ## Baseline and active work
 
+Stage 3B is a local, unpublished Jellyfin 12 and Android 7 foundation candidate. It incorporates
+SDK and playback changes; emulator, physical-TV and Zidoo acceptance remain outstanding. Preserve
+the separate unpublished Movies membership checkpoint for Stage 4.
+
 As of 2026-12-17, the verified documentation baseline is `0667065c579316f066ab1e87588817315168988c`.
 Recheck current `origin/main` before starting new work; a checkout or this snapshot may be older.
 

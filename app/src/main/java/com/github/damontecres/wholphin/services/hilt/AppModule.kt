@@ -148,7 +148,7 @@ object AppModule {
             this.deviceInfo = deviceInfo
             apiClientFactory = okHttpFactory
             socketConnectionFactory = okHttpFactory
-            minimumServerVersion = Jellyfin.minimumVersion
+            minimumServerVersion = com.github.damontecres.wholphin.WholphinApplication.minimumServerVersion
         }
 
     @Provides

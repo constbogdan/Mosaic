@@ -48,6 +48,10 @@ supported backend; ordinary Jellyfin browsing and playback should remain usable 
 
 ## Playback and actions
 
+- The unpublished Jellyfin 12 foundation adds separate AVC and HEVC level overrides. Both default
+  to automatic device detection; experimental direct play of invalid Dolby Vision remains disabled
+  by default and requires the global experimental switch. Device acceptance remains outstanding.
+
 - Native and selected external players, including device-dependent external/SMB integrations,
   use the existing playback flows. Resume, completion, progress, subtitles, media versions and
   chapter behavior need scenario-specific device evidence; source support is not universal device

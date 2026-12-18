@@ -266,7 +266,7 @@ class DolbyVisionProfile7Filter(
         /**
          * A view of `[offset, offset + length)` of [data] with a position and limit of its own, so
          * that bulk copies leave the buffer's untouched. The position and limit calls go through
-         * [Buffer]: the [ByteBuffer] overrides which return a ByteBuffer are API 34, and `minSdk` is 23.
+         * [Buffer]: the [ByteBuffer] overrides which return a ByteBuffer are API 34, and `minSdk` is 24.
          */
         private fun window(
             data: ByteBuffer,

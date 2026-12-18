@@ -31,8 +31,8 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.itemsApi
-import org.jellyfin.sdk.api.operations.ItemsApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.operations.LibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
@@ -50,13 +50,13 @@ import java.util.UUID
 @OptIn(ExperimentalCoroutinesApi::class)
 class JellyfinAcquisitionReadinessServiceTest {
     private val api: ApiClient = mockk()
-    private val itemsApi: ItemsApi = mockk()
+    private val itemsApi: LibraryApi = mockk()
     private val inventoryService: JellyfinSeriesInventoryService = mockk()
     private val service = JellyfinAcquisitionReadinessService(api, inventoryService)
 
     @Before
     fun setUp() {
-        every { api.itemsApi } returns itemsApi
+        every { api.libraryApi } returns itemsApi
     }
 
     @Test

@@ -6,6 +6,7 @@
 Mosaic accepts [intents](https://developer.android.com/guide/components/intents-filters) to load or play specified media.
 
 Parameters can be specified as "extras" (eg `--es query value`) or as query parameters to the data URI (eg `-d mosaic://search?query=value`).
+For `mosaic://` URIs, the URI host selects the action even when Android supplies `ACTION_VIEW`; unrelated URI hosts do not override the explicit action.
 
 UUID parameters can be specified with or without hyphens.
 

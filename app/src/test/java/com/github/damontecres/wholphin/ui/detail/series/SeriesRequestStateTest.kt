@@ -46,7 +46,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.junit.After
@@ -86,7 +86,7 @@ class SeriesRequestStateTest {
         every { context.getString(any()) } returns "No additional seasons are available to request."
         every { seerr.active } returns active
         val api = mockk<ApiClient>(relaxed = true)
-        every { api.userLibraryApi } returns
+        every { api.libraryApi } returns
             mockk {
                 // Suspend unrelated initial page loading while exercising real request/refresh methods.
                 coEvery { getItem(seriesId) } coAnswers { awaitCancellation() }

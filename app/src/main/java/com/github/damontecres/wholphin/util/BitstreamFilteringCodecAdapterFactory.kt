@@ -22,7 +22,7 @@ import java.nio.ByteBuffer
  * The buffer is the decoder's input buffer, so it is direct: `hasArray()` is false and `array()`
  * throws. Read and write it with the absolute `get(int)` and `put(int, Byte)`, or through a
  * [ByteBuffer.duplicate] for bulk moves, never through a backing array. The absolute bulk
- * `put(int, ByteBuffer, int, int)` is API 34 and `minSdk` is 23, so moving bytes means absolute
+ * `put(int, ByteBuffer, int, int)` is API 34 and `minSdk` is 24, so moving bytes means absolute
  * puts or a duplicate.
  */
 fun interface BitstreamFilter {
