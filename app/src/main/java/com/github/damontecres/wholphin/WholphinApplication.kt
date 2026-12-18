@@ -14,7 +14,6 @@ import org.acra.ReportField
 import org.acra.config.dialog
 import org.acra.data.StringFormat
 import org.acra.ktx.initAcra
-import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.model.ServerVersion
 import timber.log.Timber
 import javax.inject.Inject
@@ -121,7 +120,7 @@ class WholphinApplication :
         lateinit var instance: WholphinApplication
             private set
 
-        val minimumServerVersion: ServerVersion = Jellyfin.minimumVersion
+        val minimumServerVersion: ServerVersion = ServerVersion(12, 0, 0)
 
         val newMinimumServerVersion: ServerVersion = ServerVersion(12, 0, 0)
     }

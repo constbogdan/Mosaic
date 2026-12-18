@@ -11,8 +11,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.itemsApi
-import org.jellyfin.sdk.api.client.extensions.userViewsApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.client.extensions.userViewApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemFields
@@ -59,7 +59,7 @@ class JellyfinIdentityApiSource
         private val api: ApiClient,
     ) : JellyfinIdentitySource {
         override suspend fun views(userId: UUID): List<IdentityView> {
-            val result = api.userViewsApi.getUserViews(userId = userId).content
+            val result = api.userViewApi.getUserViews(userId = userId).content
             if (result.items.size != result.totalRecordCount) throw IncompleteJellyfinIdentityScan("Incomplete user views")
             return result.items.map { IdentityView(it.id, it.collectionType) }
         }
@@ -71,7 +71,7 @@ class JellyfinIdentityApiSource
             limit: Int,
         ): IdentityPage {
             val result =
-                api.itemsApi
+                api.libraryApi
                     .getItems(
                         GetItemsRequest(
                             userId = userId,

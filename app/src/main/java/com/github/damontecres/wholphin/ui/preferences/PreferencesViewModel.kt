@@ -19,6 +19,7 @@ import com.github.damontecres.wholphin.preferences.AppPreferences
 import com.github.damontecres.wholphin.preferences.resetSubtitles
 import com.github.damontecres.wholphin.preferences.updateSubtitlePreferences
 import com.github.damontecres.wholphin.services.BackdropService
+import com.github.damontecres.wholphin.services.DeviceProfileService
 import com.github.damontecres.wholphin.services.NavigationManager
 import com.github.damontecres.wholphin.services.Release
 import com.github.damontecres.wholphin.services.ScreensaverService
@@ -31,6 +32,8 @@ import com.github.damontecres.wholphin.ui.setup.ServerVersionSupported
 import com.github.damontecres.wholphin.util.DataLoadingState
 import com.github.damontecres.wholphin.util.ExceptionHandler
 import com.github.damontecres.wholphin.util.LoadingState
+import com.github.damontecres.wholphin.util.profile.AvcLevel
+import com.github.damontecres.wholphin.util.profile.HevcLevel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +61,7 @@ class PreferencesViewModel
         private val seerrServerRepository: SeerrServerRepository,
         private val updateChecker: UpdateChecker,
         private val serverReportService: ServerReportService,
+        private val deviceProfileService: DeviceProfileService,
     ) : ViewModel() {
         val currentUser =
             serverRepository.currentUserFlow.stateIn(
@@ -74,12 +78,23 @@ class PreferencesViewModel
 
         val seerrConnection = seerrServerRepository.connection
 
+        val detectedAvcLevel =
+            deviceProfileService.mediaCodecCapabilitiesTest.getAVCMainLevel().let { level ->
+                AvcLevel.entries.firstOrNull { it.level == level }
+            }
+
+        val detectedHevcLevel =
+            deviceProfileService.mediaCodecCapabilitiesTest.getHevcMainLevel().let { level ->
+                HevcLevel.entries.firstOrNull { it.level == level }
+            }
+
         private val _quickConnectStatus = MutableStateFlow<LoadingState>(LoadingState.Pending)
         val quickConnectStatus: StateFlow<LoadingState> = _quickConnectStatus
 
         val releaseNotes = MutableStateFlow<DataLoadingState<Release>>(DataLoadingState.Pending)
 
         val externalPlayers = MutableStateFlow<List<ExternalPlayerApp>>(emptyList())
+        val trailerApps = MutableStateFlow<List<ExternalPlayerApp>>(emptyList())
 
         val serverSupported =
             serverRepository.currentServerFlow
@@ -112,6 +127,7 @@ class PreferencesViewModel
                         identifier = "",
                     )
                 this@PreferencesViewModel.externalPlayers.update { listOf(systemDefault) + externalPlayers }
+                this@PreferencesViewModel.trailerApps.update { listOf(systemDefault) + getYoutubeTrailerApps(context) }
             }
         }
 
@@ -210,25 +226,36 @@ fun getExternalPlayers(context: Context): List<ExternalPlayerApp> {
         Intent(Intent.ACTION_VIEW).apply {
             setDataAndType("https://damontecres.com/video.mp4".toUri(), "video/*")
         }
-    val externalPlayers =
-        context.packageManager
-            .queryIntentActivities(fakeIntent, PackageManager.MATCH_ALL)
-            .filter { it.priority >= 0 }
-            .map {
-                val component =
-                    ComponentName(
-                        it.activityInfo.packageName,
-                        it.activityInfo.name,
-                    )
-                ExternalPlayerApp(
-                    name = it.loadLabel(context.packageManager).toString(),
-                    icon =
-                        it
-                            .loadIcon(context.packageManager)
-                            .toBitmap()
-                            .asImageBitmap(),
-                    identifier = component.flattenToString(),
-                )
-            }
-    return externalPlayers
+    return queryApps(context, fakeIntent)
 }
+
+fun getYoutubeTrailerApps(context: Context): List<ExternalPlayerApp> =
+    queryApps(
+        context,
+        com.github.damontecres.wholphin.services.TrailerService
+            .createYouTubeIntent("00000000000"),
+    )
+
+private fun queryApps(
+    context: Context,
+    intent: Intent,
+): List<ExternalPlayerApp> =
+    context.packageManager
+        .queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        .filter { it.priority >= 0 }
+        .map {
+            val component =
+                ComponentName(
+                    it.activityInfo.packageName,
+                    it.activityInfo.name,
+                )
+            ExternalPlayerApp(
+                name = it.loadLabel(context.packageManager).toString(),
+                icon =
+                    it
+                        .loadIcon(context.packageManager)
+                        .toBitmap()
+                        .asImageBitmap(),
+                identifier = component.flattenToString(),
+            )
+        }

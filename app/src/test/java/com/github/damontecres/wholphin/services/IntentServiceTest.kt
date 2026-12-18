@@ -2,6 +2,7 @@ package com.github.damontecres.wholphin.services
 
 import android.app.SearchManager
 import android.content.Intent
+import androidx.core.net.toUri
 import com.github.damontecres.wholphin.BuildConfig
 import com.github.damontecres.wholphin.data.CurrentUser
 import com.github.damontecres.wholphin.data.RestoredSession
@@ -25,8 +26,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
-import org.jellyfin.sdk.api.operations.UserLibraryApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
+import org.jellyfin.sdk.api.operations.LibraryApi
 import org.jellyfin.sdk.model.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -43,7 +44,7 @@ class IntentServiceTest {
     private val api: ApiClient = mockk()
     private val serverRepository: ServerRepository = mockk()
     private val userPreferencesService: UserPreferencesService = mockk()
-    private val userLibraryApi: UserLibraryApi = mockk()
+    private val libraryApi: LibraryApi = mockk()
 
     lateinit var intentService: IntentService
 
@@ -61,8 +62,8 @@ class IntentServiceTest {
     @Before
     fun setup() {
         intentService = IntentService(api, serverRepository, userPreferencesService)
-        every { api.userLibraryApi } returns userLibraryApi
-        coEvery { userLibraryApi.getItem(itemId) } returns successResponse(movie(itemId))
+        every { api.libraryApi } returns libraryApi
+        coEvery { libraryApi.getItem(itemId) } returns successResponse(movie(itemId))
     }
 
     private fun setupPreferences(block: AppPreferences.Builder.() -> Unit) {
@@ -86,6 +87,52 @@ class IntentServiceTest {
             RestoredSession.Success(currentUser)
         coEvery { serverRepository.tryChangeUser(serverId, userId) } returns currentUser
     }
+
+    @Test
+    fun `URI search action takes precedence over view`() =
+        runTest {
+            setupAutoSignInUnprotected()
+            val result = intentService.parseIntent(Intent(Intent.ACTION_VIEW, "mosaic://search".toUri()))
+            assertIs<IntentResult.Target>(result)
+            assertIs<Destination.Search>(result.destinations.single())
+        }
+
+    @Test
+    fun `URI playback action resolves selected item`() =
+        runTest {
+            setupAutoSignInUnprotected()
+            val result = intentService.parseIntent(Intent(Intent.ACTION_VIEW, "mosaic://play?itemId=$itemId".toUri()))
+            assertIs<IntentResult.Target>(result)
+            val playback = result.destinations.last()
+            assertIs<Destination.Playback>(playback)
+            assertEquals(itemId, playback.itemId)
+            coVerify { libraryApi.getItem(itemId) }
+        }
+
+    @Test
+    fun `malformed playback item is rejected`() =
+        runTest {
+            setupAutoSignInUnprotected()
+            val result = intentService.parseIntent(Intent(Intent.ACTION_VIEW, "mosaic://play?itemId=bad".toUri()))
+            assertIs<IntentResult.Error>(result)
+        }
+
+    @Test
+    fun `unrelated URI host does not override explicit search action`() =
+        runTest {
+            setupAutoSignInUnprotected()
+            val result = intentService.parseIntent(Intent(Intent.ACTION_SEARCH, "https://example.com/".toUri()))
+            assertIs<IntentResult.Target>(result)
+            assertIs<Destination.Search>(result.destinations.single())
+        }
+
+    @Test
+    fun `opaque URI does not throw while reading query parameters`() =
+        runTest {
+            setupAutoSignInUnprotected()
+            val result = intentService.parseIntent(Intent(Intent.ACTION_VIEW, "mosaic:play".toUri()))
+            assertIs<IntentResult.Target>(result)
+        }
 
     @Test
     fun `Test auto sign in with unprotected profile`() =
@@ -255,7 +302,7 @@ class IntentServiceTest {
 
             assertEquals(itemId, first.itemId)
 
-            coVerify { userLibraryApi.getItem(itemId) }
+            coVerify { libraryApi.getItem(itemId) }
         }
 
     @Test
@@ -274,7 +321,7 @@ class IntentServiceTest {
             assertEquals(0, destinations.size)
             assertTrue(result.addHomeToBackStack)
 
-            coVerify(exactly = 0) { userLibraryApi.getItem(itemId) }
+            coVerify(exactly = 0) { libraryApi.getItem(itemId) }
         }
 
     @Test
@@ -309,7 +356,7 @@ class IntentServiceTest {
 
             coVerify(exactly = 0) { serverRepository.tryChangeUser(serverId, userId) }
             coVerify { serverRepository.tryChangeUser(newServerId, newUserId) }
-            coVerify(exactly = 0) { userLibraryApi.getItem(itemId) }
+            coVerify(exactly = 0) { libraryApi.getItem(itemId) }
         }
 
     @Test
@@ -349,7 +396,7 @@ class IntentServiceTest {
 
             coVerify(exactly = 0) { serverRepository.tryChangeUser(serverId, userId) }
             coVerify { serverRepository.tryChangeUser(newServerId, newUserId) }
-            coVerify { userLibraryApi.getItem(itemId) }
+            coVerify { libraryApi.getItem(itemId) }
         }
 
     @Test
@@ -451,7 +498,7 @@ class IntentServiceTest {
             assertEquals(itemId, first.itemId)
             assertEquals(itemId, second.itemId)
 
-            coVerify { userLibraryApi.getItem(itemId) }
+            coVerify { libraryApi.getItem(itemId) }
         }
 
     @Test
@@ -484,6 +531,6 @@ class IntentServiceTest {
             assertEquals(shuffle, second.shuffle)
             assertEquals(position, second.positionMs)
 
-            coVerify { userLibraryApi.getItem(itemId) }
+            coVerify { libraryApi.getItem(itemId) }
         }
 }

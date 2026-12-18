@@ -7,7 +7,7 @@ import com.github.damontecres.wholphin.ui.nav.Destination
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
@@ -38,7 +38,7 @@ class JellyfinItemAccessApiVerifier
             candidates: List<UUID>,
         ): List<UUID> {
             val result =
-                api.itemsApi
+                api.libraryApi
                     .getItems(
                         GetItemsRequest(
                             userId = owner.user.id,

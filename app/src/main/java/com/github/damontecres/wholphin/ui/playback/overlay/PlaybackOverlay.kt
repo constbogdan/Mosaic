@@ -61,7 +61,7 @@ import com.github.damontecres.wholphin.ui.playback.CurrentPlayback
 import com.github.damontecres.wholphin.ui.playback.PlaybackDialogType
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.MediaSegmentDto
-import org.jellyfin.sdk.model.api.TrickplayInfo
+import org.jellyfin.sdk.model.api.TrickplayInfoDto
 import kotlin.time.Duration
 
 /**
@@ -90,7 +90,7 @@ fun PlaybackOverlay(
     analyticsState: AnalyticsState,
     queue: List<PlaylistItem>,
     modifier: Modifier = Modifier,
-    trickplayInfo: TrickplayInfo? = null,
+    trickplayInfo: TrickplayInfoDto? = null,
     trickplayUrlFor: (Int) -> String? = { null },
     onClickPlaylist: (BaseItem) -> Unit = {},
     seekBarInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -208,11 +208,12 @@ fun PlaybackOverlay(
                         onChangeState = onChangeState,
                         modifier =
                             Modifier
-                                .padding(bottom = 8.dp)
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
                                 .onGloballyPositioned {
                                     controllerHeight = with(density) { it.size.height.toDp() }
                                 },
                         seekBarInteractionSource = seekBarInteractionSource,
+                        playMethod = currentPlayback?.playMethod,
                     )
                 }
 

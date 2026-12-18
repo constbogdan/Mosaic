@@ -18,7 +18,7 @@ It is not currently distributed through an app store.
 4. If Android blocks installation, return to the per-application install permission and confirm
    that the application opening the APK is allowed to install unknown apps.
 
-Mosaic requires Android 6+ or Fire TV OS 6+ and a reachable Jellyfin server. Compatibility with a
+This source candidate requires Android 7 (API 24) or newer and Jellyfin 12 or newer. Compatibility with a
 particular Jellyfin version and device depends on the features used and available runtime evidence.
 
 ## Updates

@@ -1,7 +1,7 @@
 package com.github.damontecres.wholphin.services
 
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
@@ -26,7 +26,7 @@ class JellyfinSeriesInventoryService
     ) {
         suspend fun get(seriesItemId: UUID): JellyfinSeriesInventory {
             val items =
-                api.itemsApi
+                api.libraryApi
                     .getItems(
                         GetItemsRequest(
                             parentId = seriesItemId,

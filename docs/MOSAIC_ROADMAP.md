@@ -18,6 +18,10 @@ authorize implementation. The order within a section is not a promised schedule.
 
 ## Current sequence and milestone
 
+**Local/unpublished:** Stage 3B targets Jellyfin 12 and Android 7 with SDK and playback updates;
+its runtime acceptance and publication are separate gates. Stage 3C browsing improvements and
+the Stage 4 membership checkpoint adaptation remain separate.
+
 The operator's current sequence is documentation consolidation and separately approved publication;
 authorized workspace/branch cleanup; review and incorporation of worthwhile upstream changes; then
 adaptation and revalidation of the preserved membership checkpoint and further browsing work.

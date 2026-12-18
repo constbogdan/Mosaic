@@ -14,7 +14,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.firstOrNull
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.io.IOException
 import java.util.UUID
@@ -277,7 +277,7 @@ class SubtitleIssueReportService
             client: SeerrApiClient,
         ): SubtitleIssueScope? {
             val target =
-                resolveNativeSubtitleTarget(item) { id -> BaseItem(jellyfinApi.userLibraryApi.getItem(id).content) }
+                resolveNativeSubtitleTarget(item) { id -> BaseItem(jellyfinApi.libraryApi.getItem(id).content) }
                     ?: return null
             val mediaId = resolveSeerrMediaId(client, target) ?: return null
             return SubtitleIssueScope(mediaId, target.season, target.episode)
@@ -324,7 +324,7 @@ class SubtitleIssueReportService
                     } else {
                         val target =
                             try {
-                                resolveNativeSubtitleTarget(item) { id -> BaseItem(jellyfinApi.userLibraryApi.getItem(id).content) }
+                                resolveNativeSubtitleTarget(item) { id -> BaseItem(jellyfinApi.libraryApi.getItem(id).content) }
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: IOException) {

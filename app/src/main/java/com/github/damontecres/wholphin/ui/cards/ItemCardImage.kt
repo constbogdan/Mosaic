@@ -285,7 +285,13 @@ fun ItemCardImageOverlay(
             showPlaybackOverlay = true,
             watchedPercent = watchedPercent,
             acquisitionProgress = acquisitionProgress,
-        )?.let { ArtworkProgressRail(it.fraction) }
+        )?.let {
+            if (it.source == ArtworkProgressSource.PLAYBACK) {
+                PlayedPercentBar(percent = it.fraction.toDouble() * 100, modifier = Modifier.align(Alignment.BottomStart))
+            } else {
+                ArtworkProgressRail(it.fraction)
+            }
+        }
     }
 }
 

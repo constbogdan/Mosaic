@@ -10,7 +10,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
@@ -94,7 +94,7 @@ class JellyfinAcquisitionReadinessService
                 request.discoverItem
                     ?.jellyfinItemId
                     ?.let { jellyfinItemId ->
-                        api.itemsApi
+                        api.libraryApi
                             .getItems(
                                 GetItemsRequest(
                                     ids = listOf(jellyfinItemId),
@@ -135,7 +135,7 @@ class JellyfinAcquisitionReadinessService
         private suspend fun SeerrRequestAcquisition.findJellyfinItemsByTmdb(kind: BaseItemKind): List<BaseItemDto> =
             request.tmdbId?.let { tmdbId ->
                 val title = request.discoverItem?.title ?: return@let emptyList()
-                api.itemsApi
+                api.libraryApi
                     .getItems(
                         GetItemsRequest(
                             searchTerm = title,
