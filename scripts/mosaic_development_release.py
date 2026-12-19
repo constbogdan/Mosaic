@@ -92,7 +92,34 @@ class GitHub:
         except urllib.error.HTTPError as error:
             if missing and error.code == 404:
                 return None
-            raise ValueError(f'GitHub {method} failed (HTTP {error.code}); stopped without fallback') from None
+            # Only known, non-sensitive message classes and syntactically bounded headers
+            # are exposed. Never render arbitrary server text, paths, URLs or request data.
+            message = 'other or unavailable'
+            try:
+                raw_message = json.loads(error.read(4096)).get('message', '')
+                if raw_message == 'Resource not accessible by integration':
+                    message = 'Resource not accessible by integration'
+                elif isinstance(raw_message, str) and raw_message.startswith('API rate limit exceeded'):
+                    message = 'API rate limit exceeded'
+                elif raw_message == 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.':
+                    message = 'Secondary rate limit exceeded'
+            except (ValueError, AttributeError, OSError):
+                pass
+            headers = error.headers or {}
+            request_id = str(headers.get('X-GitHub-Request-Id', ''))
+            request_id = request_id if re.fullmatch(r'[A-Za-z0-9:-]{1,80}', request_id) else 'unavailable'
+            limits = []
+            for name in ('X-RateLimit-Remaining', 'X-RateLimit-Reset', 'Retry-After'):
+                value = str(headers.get(name, ''))
+                if re.fullmatch(r'[0-9]{1,12}', value):
+                    limits.append(f'{name}={value}')
+            resource = ('git reference' if path.startswith('git/ref') else
+                        'git tag' if path.startswith('git/tags') else
+                        'release asset' if '/assets' in path else
+                        'release' if path.startswith('releases') else 'GitHub API resource')
+            detail = ('; ' + ', '.join(limits)) if limits else ''
+            raise ValueError(f'GitHub {method} {resource} failed (HTTP {error.code}); '
+                             f'{message}; request ID {request_id}{detail}; stopped without fallback') from None
         except OSError:
             raise ValueError('GitHub transport failed; inspect public state before retry') from None
 
@@ -784,11 +811,17 @@ def publish(api, m, apk, compare_from=None):
     ref, archive = _target_archive_preflight(api, releases, m, expected, compare_from)
     plan = _rolling_preflight(api, releases, m, expected, compare_from)
 
+    def phase(name, operation):
+        try:
+            return operation()
+        except ValueError as error:
+            raise ValueError(f'{name}: {error}') from None
+
     if plan['state'] == 'completed':
-        _verify_final_rolling(
+        phase('Rolling final verification', lambda: _verify_final_rolling(
             api, plan['rolling']['id'], m, expected, compare_from,
             allow_recovery_ref=plan['cleanup_recovery_ref'],
-        )
+        ))
         if plan['cleanup_recovery_ref']:
             recovery_ref = api.call(
                 'GET', f"git/ref/tags/{R2_DETACHED_RECOVERY['tagName']}", missing=True
@@ -797,57 +830,64 @@ def publish(api, m, apk, compare_from=None):
                     or recovery_ref.get('object', {}).get('sha') != R2_DETACHED_RECOVERY['targetCommitish']):
                 raise ValueError('Detached rolling recovery tag identity mismatch')
             api.call('DELETE', f"git/refs/tags/{R2_DETACHED_RECOVERY['tagName']}")
-            _verify_final_rolling(
+            phase('Rolling final verification', lambda: _verify_final_rolling(
                 api, plan['rolling']['id'], m, expected, compare_from,
                 allow_recovery_ref=False,
-            )
+            ))
         return compare_from
 
     if not ref:
-        annotation = api.call('POST', 'git/tags', dict(tag=tag, message=record_bytes.decode(), object=m['sourceSha'], type='commit'))
+        annotation = phase('Build tag reservation', lambda: api.call('POST', 'git/tags', dict(tag=tag, message=record_bytes.decode(), object=m['sourceSha'], type='commit')))
         # Atomic ref creation; conflict fails. Never update/delete downstream-build-N.
-        api.call('POST', 'git/refs', dict(ref='refs/tags/' + tag, sha=annotation['sha']))
+        phase('Build tag reservation', lambda: api.call('POST', 'git/refs', dict(ref='refs/tags/' + tag, sha=annotation['sha'])))
     if archive is None:
-        archive = api.call('POST', 'releases', dict(
+        archive = phase('Build release creation', lambda: api.call('POST', 'releases', dict(
             tag_name=tag, target_commitish=m['sourceSha'],
             **release_fields(m, True, archive=True, compare_from=compare_from,
-                             repository=api.repository)))
-    assets(api, archive, expected, allow_upload=archive['draft'])
+                             repository=api.repository))))
+    phase('Build asset upload', lambda: assets(api, archive, expected, allow_upload=archive['draft']))
     if archive['draft']:
-        api.call('PATCH', f"releases/{archive['id']}", dict(
+        phase('Build release publication', lambda: api.call('PATCH', f"releases/{archive['id']}", dict(
             tag_name=tag, target_commitish=m['sourceSha'],
             **release_fields(m, False, archive=True, compare_from=compare_from,
-                             repository=api.repository)))
+                             repository=api.repository))))
 
     rolling = plan['rolling']
     develop_ref = plan['develop_ref']
     if rolling:
-        api.call('PATCH', f"releases/{rolling['id']}", dict(
-            tag_name=rolling['tag_name'], target_commitish=rolling.get('target_commitish'),
-            draft=True, prerelease=True, make_latest='false'))
+        phase('Rolling draft transition', lambda: api.call('PATCH', f"releases/{rolling['id']}", dict(
+            tag_name=rolling['tag_name'], target_commitish=m['sourceSha'],
+            draft=True, prerelease=True, make_latest='false')))
+        # A release update must not expose mixed assets or move the existing tag.
+        # Do not rely on target_commitish to move an already existing ref.
+        updated = phase('Rolling draft verification', lambda: api.call('GET', f"releases/{rolling['id']}"))
+        current_ref = phase('Rolling draft verification', lambda: api.call('GET', 'git/ref/tags/develop', missing=True))
+        if (not updated or updated.get('draft') is not True or updated.get('id') != rolling['id']
+                or updated.get('tag_name') != rolling['tag_name'] or current_ref != develop_ref):
+            raise ValueError('Rolling draft verification: release or ref changed unexpectedly')
     if develop_ref:
         # This is the ONLY mutable ref. Never push/force protected main or immutable tags.
-        api.call('PATCH', 'git/refs/tags/develop', dict(sha=m['sourceSha'], force=True))
+        phase('Rolling tag update', lambda: api.call('PATCH', 'git/refs/tags/develop', dict(sha=m['sourceSha'], force=True)))
     else:
-        api.call('POST', 'git/refs', dict(ref='refs/tags/develop', sha=m['sourceSha']))
+        phase('Rolling tag update', lambda: api.call('POST', 'git/refs', dict(ref='refs/tags/develop', sha=m['sourceSha'])))
     if rolling is None:
-        rolling = api.call('POST', 'releases', dict(
+        rolling = phase('Rolling release creation', lambda: api.call('POST', 'releases', dict(
             tag_name='develop', target_commitish=m['sourceSha'],
-            **release_fields(m, True, compare_from=compare_from, repository=api.repository)))
+            **release_fields(m, True, compare_from=compare_from, repository=api.repository))))
     else:
-        rolling = api.call('PATCH', f"releases/{rolling['id']}", dict(
+        rolling = phase('Rolling metadata update', lambda: api.call('PATCH', f"releases/{rolling['id']}", dict(
             tag_name='develop', target_commitish=m['sourceSha'],
-            draft=True, prerelease=True, make_latest='false'))
+            draft=True, prerelease=True, make_latest='false')))
     for asset in api.pages(f"releases/{rolling['id']}/assets"):
-        api.call('DELETE', f"releases/assets/{asset['id']}")
-    assets(api, rolling, expected, allow_upload=True)
-    api.call('PATCH', f"releases/{rolling['id']}", dict(
+        phase('Rolling asset replacement', lambda: api.call('DELETE', f"releases/assets/{asset['id']}"))
+    phase('Rolling asset replacement', lambda: assets(api, rolling, expected, allow_upload=True))
+    phase('Rolling final publication', lambda: api.call('PATCH', f"releases/{rolling['id']}", dict(
         tag_name='develop', target_commitish=m['sourceSha'],
-        **release_fields(m, False, compare_from=compare_from, repository=api.repository)))
-    _verify_final_rolling(
+        **release_fields(m, False, compare_from=compare_from, repository=api.repository))))
+    phase('Rolling final verification', lambda: _verify_final_rolling(
         api, rolling['id'], m, expected, compare_from,
         allow_recovery_ref=plan['cleanup_recovery_ref'],
-    )
+    ))
     if plan['cleanup_recovery_ref']:
         recovery_ref = api.call(
             'GET', f"git/ref/tags/{R2_DETACHED_RECOVERY['tagName']}", missing=True
