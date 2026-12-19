@@ -1,9 +1,11 @@
 """Offline publisher state-machine and workflow boundary fixtures; never calls GitHub."""
 import copy
+import io
 import json
 from pathlib import Path
 import unittest
 import tempfile
+import urllib.error
 from unittest.mock import Mock, patch
 
 import mosaic_development_release as release
@@ -319,6 +321,138 @@ class PublisherTests(unittest.TestCase):
         self.assertFalse(any(method == 'DELETE' and re_path == f'releases/{rid}' for method, re_path, _ in changes))
         with self.assertRaises(ValueError):
             release.publish(api, self.m, self.apk)
+
+    def test_old_workflow_target_is_not_used_for_draft_transition(self):
+        class WorkflowAwareGitHub(FakeGitHub):
+            def call(self, method, path, data=None, missing=False, upload=False):
+                if (method == 'PATCH' and path.startswith('releases/') and data
+                        and data.get('tag_name') == 'develop' and data.get('draft')
+                        and data.get('target_commitish') == 'a' * 40):
+                    raise ValueError('old workflow target forbidden')
+                return super().call(method, path, data, missing, upload)
+
+        api = WorkflowAwareGitHub()
+        release.publish(api, self.m, self.apk)
+        new = self.newer_manifest()
+        count = len(api.calls)
+        release.publish(api, new, self.apk)
+        calls = api.calls[count:]
+        draft = next(i for i, (method, path, data) in enumerate(calls)
+                     if method == 'PATCH' and path.startswith('releases/')
+                     and data.get('tag_name') == 'develop' and data.get('draft'))
+        ref_move = next(i for i, (method, path, _) in enumerate(calls)
+                        if method == 'PATCH' and path == 'git/refs/tags/develop')
+        self.assertEqual(calls[draft][2]['target_commitish'], new['sourceSha'])
+        self.assertLess(draft, ref_move)
+        self.assertTrue(any(method == 'GET' and path == 'git/ref/tags/develop'
+                            for method, path, _ in calls[draft + 1:ref_move]))
+        self.assertEqual(api.refs['develop']['object']['sha'], new['sourceSha'])
+
+    def test_unrolled_build_does_not_prevent_later_rolling_version(self):
+        api = FakeGitHub()
+        previous = self.newer_manifest(130, 'a' * 40)
+        skipped = self.newer_manifest(134, 'b' * 40)
+        current = self.newer_manifest(135, 'c' * 40)
+        release.publish(api, previous, self.apk)
+        baseline = release.published_development_source(api)
+        self.assertEqual(baseline, previous['sourceSha'])
+        tag = skipped['immutableIdentity']
+        annotation = api.call('POST', 'git/tags', dict(tag=tag, message=release.canonical(skipped).decode(),
+                                                       object=skipped['sourceSha'], type='commit'))
+        api.call('POST', 'git/refs', dict(ref='refs/tags/' + tag, sha=annotation['sha']))
+        archive = api.call('POST', 'releases', dict(tag_name=tag, target_commitish=skipped['sourceSha'],
+                           **release.release_fields(skipped, True, archive=True)))
+        release.assets(api, archive, {release.APK_NAME: self.apk,
+                                     release.MANIFEST_NAME: release.canonical(skipped)}, True)
+        api.call('PATCH', f"releases/{archive['id']}", dict(tag_name=tag, target_commitish=skipped['sourceSha'],
+                 **release.release_fields(skipped, False, archive=True)))
+        self.assertEqual(release.published_development_source(api), baseline)
+        before = copy.deepcopy((api.refs[tag], api.releases[archive['id']],
+                                [x for x in api.uploads.values() if x['release'] == archive['id']]))
+        release.publish(api, current, self.apk)
+        self.assertEqual(release.published_development_source(api), current['sourceSha'])
+        self.assertEqual(before, (api.refs[tag], api.releases[archive['id']],
+                                  [x for x in api.uploads.values() if x['release'] == archive['id']]))
+        self.assertTrue(api.releases[archive['id']]['prerelease'])
+
+    def test_http_failure_diagnostics_are_bounded_and_do_not_leak_secrets(self):
+        secret = 'secret-token-example'
+        error = urllib.error.HTTPError('https://secret-host/?token=' + secret, 403, 'bad',
+                                       {'X-GitHub-Request-Id': 'AB12:CD34',
+                                        'X-RateLimit-Remaining': '0',
+                                        'Retry-After': '60'},
+                                       io.BytesIO(json.dumps({'message': secret}).encode()))
+        with patch.dict('os.environ', GH_TOKEN=secret), \
+                patch.object(release.urllib.request, 'build_opener') as opener:
+            opener.return_value.open.side_effect = error
+            with self.assertRaises(ValueError) as caught:
+                release.GitHub(release.REPOSITORY).call('PATCH', 'releases/123', {})
+        message = str(caught.exception)
+        error.close()
+        for expected in ('PATCH', 'release', '403', 'AB12:CD34', 'Retry-After=60'):
+            self.assertIn(expected, message)
+        self.assertNotIn(secret, message)
+        self.assertNotIn('secret-host', message)
+
+    def test_partial_rolling_failures_retry_without_false_success(self):
+        class InterruptingGitHub(FakeGitHub):
+            failure = None
+
+            def call(self, method, path, data=None, missing=False, upload=False):
+                is_rolling = path.startswith('releases/') and isinstance(data, dict) and data.get('tag_name') == 'develop'
+                phase = None
+                if method == 'PATCH' and is_rolling and data.get('draft') is True:
+                    phase = 'draft' if self.refs['develop']['object']['sha'] == 'a' * 40 else 'metadata'
+                elif method == 'PATCH' and path == 'git/refs/tags/develop':
+                    phase = 'tag'
+                elif method == 'DELETE' and path.startswith('releases/assets/'):
+                    phase = 'assets'
+                elif method == 'PATCH' and is_rolling and data.get('draft') is False:
+                    phase = 'final'
+                elif method == 'GET' and path == 'releases/tags/develop':
+                    phase = 'verify'
+                if self.failure == phase and phase:
+                    self.failure = None
+                    raise ValueError('injected failure')
+                return super().call(method, path, data, missing, upload)
+
+        for failing in ('draft', 'tag', 'metadata', 'assets', 'final', 'verify'):
+            with self.subTest(failing=failing):
+                api = InterruptingGitHub()
+                release.publish(api, self.m, self.apk)
+                api.failure = failing
+                with self.assertRaisesRegex(ValueError, 'Rolling .*: injected failure'):
+                    release.publish(api, self.newer_manifest(), self.apk)
+                if failing == 'draft':
+                    self.assertFalse(next(x for x in api.releases.values() if x['tag_name'] == 'develop')['draft'])
+                    self.assertEqual(api.refs['develop']['object']['sha'], self.m['sourceSha'])
+                release.publish(api, self.newer_manifest(), self.apk)
+                self.assertEqual(release.published_development_source(api), self.newer_manifest()['sourceSha'])
+
+    def test_draft_transition_ref_drift_fails_before_asset_replacement(self):
+        class DriftGitHub(FakeGitHub):
+            drift = False
+
+            def call(self, method, path, data=None, missing=False, upload=False):
+                result = super().call(method, path, data, missing, upload)
+                if (self.drift and method == 'PATCH' and path.startswith('releases/')
+                        and isinstance(data, dict) and data.get('tag_name') == 'develop'
+                        and data.get('draft') is True):
+                    self.refs['develop'] = dict(object=dict(type='commit', sha='9' * 40))
+                    self.drift = False
+                return result
+
+        api = DriftGitHub()
+        release.publish(api, self.m, self.apk)
+        api.drift = True
+        count = len(api.calls)
+        with self.assertRaisesRegex(ValueError, 'Rolling draft verification'):
+            release.publish(api, self.newer_manifest(), self.apk)
+        changes = api.calls[count:]
+        self.assertFalse(any(method == 'PATCH' and path == 'git/refs/tags/develop'
+                             for method, path, _ in changes))
+        self.assertFalse(any(method == 'DELETE' and path.startswith('releases/assets/')
+                             for method, path, _ in changes))
 
     def test_interruption_reserves_identity_and_exact_resume(self):
         api = FakeGitHub()

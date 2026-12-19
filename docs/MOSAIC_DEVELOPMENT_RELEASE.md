@@ -35,6 +35,20 @@ artifacts remain valid; ambiguous, stale, partially published, or expired state 
 and usually a higher-version forward fix. Historical recovery incidents below explain how these
 rules were established but are not additional operator procedures.
 
+When hiding an existing rolling release, the publisher supplies the authenticated new protected-main
+source as `target_commitish`, not the previous release target. It verifies the release is Draft and
+the existing `develop` ref has not moved before advancing the ref, replacing assets and publishing.
+It does not rely on a release PATCH to move an existing tag. GitHub documents a workflow-write
+authorization requirement for certain release targets that differ in workflow files; Actions'
+`GITHUB_TOKEN` cannot obtain that permission. The old-target 403 explanation and this mitigation
+remain subject to a real hosted publication; omitting the target is not assumed to be safe.
+Failure output identifies the publication phase, method, safe resource category, status and bounded
+safe GitHub error/request/rate-limit information where available, without request data or credentials.
+
+Eligibility uses the authenticated rolling release source, not the newest build-specific archive.
+A later valid version may advance the rolling release even if an intermediate build was published
+only under its create-only `downstream-build-N` identity. No consecutive-version rule is imposed.
+
 New rolling Development bodies describe the channel as the latest automatically published validated
 build. Publication resolves the newest current Stable release whose annotated Git tag and canonical
 manifest authenticate, then uses that immutable tag only for a Stable-to-Development Compare Changes
@@ -377,10 +391,9 @@ midway can be resumed by this state machine only with the exact same manifest/by
 A fresh build/run/attempt normally changes provenance and is intentionally rejected
 for a reserved N, even if APK bytes happen to match. No reproducibility claim is made.
 
-Historically, the separately guarded artifact recovery workflow
-for post-build failures; a failed overall run does not invalidate a successful CI Release/sign
-job. Original build identity is preserved rather than rebound to a new run/attempt.
-The normal workflow authenticates the exact successful CI producer across workflows. See the recovery procedure below.
+Historically, a separately guarded artifact recovery workflow handled post-build failures;
+that workflow has been removed. The current supported same-run retry retains the original
+build identity and successful prerequisite artifacts rather than rebinding them to a new attempt.
 Never delete the ledger to make a conflicting rebuild pass.
 
 GitHub release asset replacement is not transactional. The publisher temporarily hides
@@ -523,7 +536,7 @@ $recoverySha = '<approved-full-current-main-tooling-sha>'
 gh workflow run mosaic-development-resume.yml --repo constbogdan/Wholphin --ref main -f "expected_sha=$recoverySha" -f source_sha=41f9f83c36b8866211c9680d3b416d5ebede4888 -f artifact_id=10099950969 -f checkpoint=unsigned
 ```
 
-For publication failure, use the same command with `checkpoint=signed`, the original
+Historically, publication failure used that removed command with `checkpoint=signed`, the original
 source SHA and the successful sign job's artifact ID. Both current and legacy normal-development signed
 artifacts and `signed-mosaic-resume-<source>-run-<id>-attempt-<attempt>` artifacts from
 successful recovery sign jobs are supported. A retry of a failed publication-recovery
