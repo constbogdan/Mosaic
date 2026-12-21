@@ -25,6 +25,7 @@ import com.github.damontecres.wholphin.services.Release
 import com.github.damontecres.wholphin.services.ScreensaverService
 import com.github.damontecres.wholphin.services.SeerrServerRepository
 import com.github.damontecres.wholphin.services.ServerReportService
+import com.github.damontecres.wholphin.services.TrailerService
 import com.github.damontecres.wholphin.services.UpdateChecker
 import com.github.damontecres.wholphin.services.UpdateSourceResolver
 import com.github.damontecres.wholphin.ui.launchIO

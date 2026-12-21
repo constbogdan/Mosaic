@@ -18,9 +18,11 @@ authorize implementation. The order within a section is not a promised schedule.
 
 ## Current sequence and milestone
 
-**Local/unpublished:** Stage 3B targets Jellyfin 12 and Android 7 with SDK and playback updates;
-its runtime acceptance and publication are separate gates. Stage 3C browsing improvements and
-the Stage 4 membership checkpoint adaptation remain separate.
+**Integrated / Development published:** Stage 3B targets Jellyfin 12 and Android 7 and was
+published through Development v1.0.135. Its device-specific acceptance remains bounded by the
+recorded scenarios. **Local/unpublished:** Stage 3C prepares a native upstream merge with browsing,
+card customization, Home and native collection changes; validation and operator TV acceptance
+remain separate. The Stage 4 membership checkpoint adaptation remains separate.
 
 The operator's current sequence is documentation consolidation and separately approved publication;
 authorized workspace/branch cleanup; review and incorporation of worthwhile upstream changes; then
@@ -81,9 +83,9 @@ Suggestions, Home and related media; assess season/episode semantics only where 
 availability, acquisition/request status, watched state and playback progress as separate facts.
 The current row is provisional: preserve simultaneous memberships and assess TV readability,
 placement, hierarchy and visibility preferences after broader coverage. Revalidate request counts,
-latency and actual Seerr-outage behavior; do not claim these were measured. Review upstream card
-customization `770714097ac70e103b403fa326d268578c7501e7` and Discover pager changes `3a51d229`
-before deciding how to extend the implementation. Neither is already incorporated by this plan.
+latency and actual Seerr-outage behavior; do not claim these were measured. The local Stage 3C
+candidate adapts upstream native card customization and Discover changes; the preserved membership
+checkpoint must still be adapted and independently validated against that result.
 
 ## Discovery, Fresh and Leaving Soon
 

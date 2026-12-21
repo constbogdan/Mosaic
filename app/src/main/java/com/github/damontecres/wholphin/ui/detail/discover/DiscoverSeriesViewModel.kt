@@ -69,13 +69,14 @@ class DiscoverSeriesViewModel
         @param:ApplicationContext private val context: Context,
         private val navigationManager: NavigationManager,
         private val backdropService: BackdropService,
-        val serverRepository: ServerRepository,
-        val seerrService: SeerrService,
+        override val serverRepository: ServerRepository,
+        override val seerrService: SeerrService,
         private val seerrAcquisitionTracker: SeerrAcquisitionTracker,
         private val enhancedFeatureGate: EnhancedFeatureGate,
-        private val seerrServerRepository: SeerrServerRepository,
+        override val seerrServerRepository: SeerrServerRepository,
         @Assisted val item: DiscoverItem,
-    ) : ViewModel() {
+    ) : ViewModel(),
+        DiscoverViewModel {
         @AssistedFactory
         interface Factory {
             fun create(item: DiscoverItem): DiscoverSeriesViewModel
@@ -85,6 +86,10 @@ class DiscoverSeriesViewModel
         val state: StateFlow<DiscoverSeriesState> = _state
 
         val userConfig = seerrServerRepository.current.map { it?.config }
+        val canManageBlocklist =
+            combine(seerrServerRepository.current, serverRepository.currentUserFlow) { current, user ->
+                current.canManageDiscoverBlocklist(user?.rowId)
+            }
         val requestEnabled =
             combine(seerrServerRepository.current, state) { current, state -> current.canRequestTv(state.tvSeries.successValue, false) }
                 .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -211,7 +216,15 @@ class DiscoverSeriesViewModel
         ) {
             Timber.v("updateSeasonStatus: id=%s, is4k=%s", tv.id, is4k)
             val currentUserId = seerrServerRepository.currentUserId.first()
-            val requestSeasons = tv.toRequestSeasons(currentUserId, is4k)
+            val showSpecials =
+                seerrServerRepository.current
+                    .firstOrNull()
+                    ?.serverConfig
+                    ?.enableSpecialEpisodes == true
+            val requestSeasons =
+                tv.toRequestSeasons(currentUserId, is4k).filter {
+                    it.season.seasonNumber != 0 || showSpecials
+                }
             Timber.v("Got %s seasons, is4k=%s", requestSeasons.size, is4k)
 //            requestSeasons.forEach {
 //                Timber.v(
@@ -381,6 +394,13 @@ class DiscoverSeriesViewModel
                     Timber.e(ex, "Error cancelling request %s", requestId)
                     showToast(context, "An error occurred")
                 }
+            }
+        }
+
+        fun toggleBlocklist() {
+            viewModelScope.launchIO {
+                toggleBlocklist(item.id, SeerrItemType.TV, state.value.availability)
+                init()
             }
         }
     }

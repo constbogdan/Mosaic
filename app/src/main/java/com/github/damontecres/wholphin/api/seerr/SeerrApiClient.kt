@@ -48,6 +48,7 @@ class SeerrApiClient(
 
     val authApi by create(::AuthApi)
     val blacklistApi by create(::BlacklistApi)
+    val blocklistApi by create(::BlocklistApi)
     val collectionApi by create(::CollectionApi)
     val issueApi by create(::IssueApi)
     internal val subtitleIssueSubmission by lazy { SubtitleIssueSubmission(baseUrl, client, issueApi) }

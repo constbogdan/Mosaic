@@ -48,7 +48,7 @@ supported backend; ordinary Jellyfin browsing and playback should remain usable 
 
 ## Playback and actions
 
-- The unpublished Jellyfin 12 foundation adds separate AVC and HEVC level overrides. Both default
+- The integrated Jellyfin 12 foundation adds separate AVC and HEVC level overrides. Both default
   to automatic device detection; experimental direct play of invalid Dolby Vision remains disabled
   by default and requires the global experimental switch. Device acceptance remains outstanding.
 
@@ -62,6 +62,10 @@ supported backend; ordinary Jellyfin browsing and playback should remain usable 
   scenarios have separate validation boundaries.
 
 ## Settings and product identity
+
+The local Stage 3C candidate adapts native card visibility controls, configurable filtered Home
+rows, and native containing-collection rows. It is not yet published or device-accepted; these
+native collection rows remain distinct from Seerr catalog Collections.
 
 Existing settings control the optional integrations, UI and update channel. Mosaic maintains its
 own application identity, `mosaic:` scheme and Development/Stable updater configuration; Android

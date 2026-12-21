@@ -12,11 +12,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.data.model.BaseItem
 import com.github.damontecres.wholphin.preferences.UserPreferences
 import com.github.damontecres.wholphin.ui.RequestOrRestoreFocus
@@ -25,10 +22,9 @@ import com.github.damontecres.wholphin.ui.components.ContextMenuActions
 import com.github.damontecres.wholphin.ui.components.ContextMenuDialog
 import com.github.damontecres.wholphin.ui.components.ErrorMessage
 import com.github.damontecres.wholphin.ui.components.LoadingPage
-import com.github.damontecres.wholphin.ui.data.AddPlaylistViewModel
 import com.github.damontecres.wholphin.ui.data.ItemDetailsDialog
 import com.github.damontecres.wholphin.ui.data.ItemDetailsDialogInfo
-import com.github.damontecres.wholphin.ui.detail.PlaylistDialog
+import com.github.damontecres.wholphin.ui.data.rememberAddToPlaylistDialog
 import com.github.damontecres.wholphin.ui.nav.Destination
 import com.github.damontecres.wholphin.ui.rememberInt
 import com.github.damontecres.wholphin.util.DataLoadingState
@@ -76,7 +72,6 @@ fun SeriesOverview(
                 it.create(destination.itemId, initialSeasonEpisode, SeriesPageType.OVERVIEW)
             },
         ),
-    playlistViewModel: AddPlaylistViewModel = hiltViewModel(),
 ) {
     val firstItemFocusRequester = remember { FocusRequester() }
     val episodeRowFocusRequester = remember { FocusRequester() }
@@ -105,8 +100,7 @@ fun SeriesOverview(
     var overviewDialog by remember { mutableStateOf<ItemDetailsDialogInfo?>(null) }
     var showContextMenu by remember { mutableStateOf<ContextMenu?>(null) }
     var subtitleReportItem by remember { mutableStateOf<BaseItem?>(null) }
-    var showPlaylistDialog by remember { mutableStateOf<UUID?>(null) }
-    val playlistState by playlistViewModel.playlistState.collectAsState()
+    var showPlaylistDialog = rememberAddToPlaylistDialog()
 
     var rowFocused by rememberInt()
 
@@ -120,10 +114,7 @@ fun SeriesOverview(
                 onClickFavorite = { itemId, favorite ->
                     viewModel.setFavorite(itemId, favorite, currentPosition.episodeRowIndex)
                 },
-                onClickAddPlaylist = { itemId ->
-                    playlistViewModel.loadPlaylists()
-                    showPlaylistDialog = itemId
-                },
+                onClickAddPlaylist = showPlaylistDialog::showFor,
                 onSendMediaInfo = viewModel.serverReportService::sendMediaReportFor,
                 onReportSubtitleIssue = { item ->
                     showContextMenu = null
@@ -355,24 +346,7 @@ fun SeriesOverview(
         service = viewModel.subtitleIssueReportService,
         onDismiss = { subtitleReportItem = null },
     )
-    showPlaylistDialog?.let { itemId ->
-        PlaylistDialog(
-            title = stringResource(R.string.add_to_playlist),
-            state = playlistState,
-            onDismissRequest = { showPlaylistDialog = null },
-            onClick = {
-                playlistViewModel.addToPlaylist(it.id, itemId)
-                showPlaylistDialog = null
-            },
-            createEnabled = true,
-            onCreatePlaylist = {
-                playlistViewModel.createPlaylistAndAddItem(it, itemId)
-                showPlaylistDialog = null
-            },
-            onSearch = playlistViewModel::loadPlaylists,
-            elevation = 3.dp,
-        )
-    }
+    showPlaylistDialog.Compose()
 }
 
 private const val EPISODE_ROW = 0

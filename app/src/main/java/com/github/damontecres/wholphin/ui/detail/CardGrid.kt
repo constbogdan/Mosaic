@@ -583,7 +583,7 @@ fun <T : CardGridItem> CardGrid(
                             Text(
                                 modifier = Modifier.padding(4.dp),
                                 color = MaterialTheme.colorScheme.onBackground,
-                                text = "$index / $totalItems",
+                                text = "$index / ${if (totalItems < 0) "?" else totalItems}",
                             )
                         }
                     }

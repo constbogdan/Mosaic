@@ -110,11 +110,13 @@ fun DiscoverSeriesDetails(
         is DataLoadingState.Success<TvDetails> -> {
             val item = st.data
             val userConfig by viewModel.userConfig.collectAsState(null)
+            val canManageBlocklist by viewModel.canManageBlocklist.collectAsState(false)
             DiscoverSeriesDetailsContent(
                 preferences = preferences,
                 series = item,
                 availability = state.availability,
                 userConfig = userConfig,
+                canManageBlocklist = canManageBlocklist,
                 rating = state.rating,
                 canCancel =
                     item.mediaInfo.singleCancellationTarget(
@@ -176,6 +178,7 @@ fun DiscoverSeriesDetails(
                 onLongClickSimilar = { _, similar ->
                     quickMovieRequest.open(similar, onOpenDetails = { viewModel.navigateToSeerrItem(similar) })
                 },
+                toggleBlocklistOnClick = { viewModel.toggleBlocklist() },
             )
         }
     }
@@ -255,6 +258,8 @@ fun DiscoverSeriesDetailsContent(
     onLongClickPerson: (Int, DiscoverItem) -> Unit,
     onLongClickSimilar: (Int, DiscoverItem) -> Unit,
     canRequest: Boolean = false,
+    canManageBlocklist: Boolean = false,
+    toggleBlocklistOnClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -320,6 +325,7 @@ fun DiscoverSeriesDetailsContent(
                             cancelOnClick = cancelOnClick,
                             moreOnClick = moreOnClick,
                             goToOnClick = goToOnClick,
+                            toggleBlocklistOnClick = toggleBlocklistOnClick,
                             buttonOnFocusChanged = {
                                 if (it.isFocused) {
                                     position = HEADER_ROW
@@ -330,6 +336,7 @@ fun DiscoverSeriesDetailsContent(
                             },
                             canRequest = canRequest,
                             canCancel = canCancel,
+                            canManageBlocklist = canManageBlocklist,
                             trailers = trailers,
                             trailerOnClick = trailerOnClick,
                             modifier =

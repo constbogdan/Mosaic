@@ -29,9 +29,11 @@ own authority.
 
 ## Baseline and active work
 
-Stage 3B is a local, unpublished Jellyfin 12 and Android 7 foundation candidate. It incorporates
-SDK and playback changes; emulator, physical-TV and Zidoo acceptance remain outstanding. Preserve
-the separate unpublished Movies membership checkpoint for Stage 4.
+Stage 3B is integrated and published to Development v1.0.135. Its recorded device scenarios do not
+establish every playback or Zidoo case. Stage 3C is a local, uncommitted native upstream merge
+candidate; preserve the separate unpublished Movies membership checkpoint for Stage 4. A native
+merge records intentionally excluded upstream changes in ancestry, so record their rationale in the
+external Stage 3C disposition rather than expecting later Git merges to reoffer them.
 
 As of 2026-12-17, the verified documentation baseline is `0667065c579316f066ab1e87588817315168988c`.
 Recheck current `origin/main` before starting new work; a checkout or this snapshot may be older.
@@ -53,13 +55,20 @@ Recheck current `origin/main` before starting new work; a checkout or this snaps
   validate request counts, latency and actual Seerr outage behavior. Broader rollout and final
   placement, layout and customization remain decisions, not accepted design.
 
-Current intended sequence, subject to separate approvals: finish documentation consolidation;
-review and publish the cleanup; assess obsolete worktrees and historical branches before any
-authorized removal; review worthwhile upstream changes; reapply and validate the membership
-checkpoint; then continue badge and browsing-surface work. Worktree removal, local branch deletion
-and remote branch deletion are separate decisions. Review upstream native card customization
-`770714097ac70e103b403fa326d268578c7501e7` and Discover pager changes `3a51d229` before deciding
-how to integrate the indicator work; neither commit is authorized for incorporation by this note.
+Current intended sequence, subject to separate approvals: review and validate the Stage 3C merge,
+perform operator-managed runtime acceptance, and only then adapt and independently validate the
+membership checkpoint. Worktree removal, branch deletion, merge commitment and publication remain
+separate decisions.
+
+Stage 3C retains bounded item-page caching but uses an O(unique visible items) typed identity and
+page-location index for compacted Discover results. Sequential deep restoration and index memory
+remain unmeasured on a TV. Card preference migration checks protobuf message presence, preserving an
+explicitly all-disabled message; it must not use a historical upstream version threshold. Seerr
+blocklist operations require the matched current session and typed movie/TV identity. The upstream
+exported arbitrary-URL image provider was deferred, as was removal of a device-specific workaround.
+Explicit Release lint reported errors in unchanged/generated code including API 24/25 compatibility
+risks; a separate clean baseline run was not performed. Do not treat successful APK assembly as a
+clean lint or physical-device result.
 
 ## Product and architecture continuity
 
