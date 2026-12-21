@@ -39,7 +39,7 @@ playability must be revalidated; missing or ambiguous identity remains unknown.
 | Surface | Dataset and presentation | Boundaries |
 | --- | --- | --- |
 | Original Watchlist and V2 | `WatchlistSessionSource` / `WatchlistRepository`; personal Seerr pages and typed identity. V2 composes native Discover cards, grid/header and View Options. | Page/window, in-memory membership and mutation reconciliation are user/session scoped. V2 and original coexist. |
-| Discover Movies/Series | Seerr Discover pages through `DiscoverRequestPager`, `CardGrid` and `DiscoverItemCard`. | TMDb catalog data and Seerr `mediaInfo` are not proof of local access. |
+| Discover Movies/Series | Seerr Discover pages through `DiscoverRequestPager`, `CardGrid` and `DiscoverItemCard`. | Compacted typed identities retain an O(visible identities) index while item pages are bounded; the filtered total is unknown until exhausted. TMDb catalog data and Seerr `mediaInfo` are not proof of local access. |
 | Fresh / Leaving Soon | `FreshSessionSource` / `LeavingSoonSessionSource`, each with its own Seerr dataset and paging. | Fresh is a retained-source projection; Leaving Soon is removal scheduling, not a playback guarantee. |
 | Collections / Details | `CollectionsSessionSource` uses Library Collections and collection details; member metadata and requests have their own presentation. | Collection IDs, global counts, visible members and current-user playability differ. |
 | Downloads / Home Acquiring | Shared `SeerrAcquisitionTracker`, ledger, state index and Jellyfin readiness projections. | Bounded discovery and tracked work are not a complete history or personal request oracle. |

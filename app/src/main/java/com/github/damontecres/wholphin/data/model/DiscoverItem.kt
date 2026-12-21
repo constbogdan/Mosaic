@@ -111,7 +111,7 @@ data class DiscoverItem(
     val voteCount: Int? = null,
     val popularity: Double? = null,
 ) : CardGridItem {
-    override val gridId: String get() = id.toString()
+    override val gridId: String get() = "${type.name}:$id"
     override val playable: Boolean = false
     override val sortName: String get() = title ?: ""
 

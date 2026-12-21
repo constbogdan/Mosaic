@@ -340,6 +340,7 @@ internal fun CollectionCard(
         ) {
             Box(Modifier.fillMaxWidth()) {
                 ItemCardImage(
+                    type = com.github.damontecres.wholphin.ui.cards.ItemCardImageType.COLLECTION,
                     imageUrl = posterUrl,
                     name = name,
                     showOverlay = false,

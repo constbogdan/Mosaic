@@ -88,6 +88,39 @@ class SeerrServerRepository
             }
         }
 
+        /**
+         * Refresh the current server's public settings and current user's config
+         */
+        suspend fun refreshSettings() {
+            val original = (connection.value.connection as? SeerrConnectionStatus.Success)?.current ?: return
+            if (serverRepository.currentUser?.rowId != original.user.jellyfinUserRowId) return
+            val client = seerrApi.api
+            run {
+                val userConfig = client.authApi.authMeGet()
+                val publicSettings = client.settingsApi.settingsPublicGet()
+                _connection.update {
+                    if (it.connection is SeerrConnectionStatus.Success &&
+                        it.connection.current == original && seerrApi.api === client &&
+                        serverRepository.currentUser?.rowId == original.user.jellyfinUserRowId
+                    ) {
+                        it.copy(
+                            connection =
+                                SeerrConnectionStatus.Success(
+                                    CurrentSeerr(
+                                        it.connection.current.server,
+                                        it.connection.current.user,
+                                        userConfig,
+                                        publicSettings,
+                                    ),
+                                ),
+                        )
+                    } else {
+                        it
+                    }
+                }
+            }
+        }
+
         suspend fun addAndChangeServer(
             url: String,
             apiKey: String,

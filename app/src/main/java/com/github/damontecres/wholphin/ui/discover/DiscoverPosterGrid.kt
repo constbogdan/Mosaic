@@ -60,6 +60,7 @@ fun <T : CardGridItem> DiscoverPosterGrid(
     onRetry: (() -> Unit)? = null,
     onRefreshEmpty: (() -> Unit)? = null,
     emptyMessage: String? = null,
+    emptyRefreshLabel: Int = R.string.leaving_soon_refresh,
     columns: Int = 6,
     spacing: Dp = 16.dp,
     showTitles: Boolean = true,
@@ -88,7 +89,7 @@ fun <T : CardGridItem> DiscoverPosterGrid(
                 LaunchedEffect(refreshFocusRequester) { refreshFocusRequester.tryRequestFocus() }
                 Text(emptyMessage ?: stringResource(R.string.no_results))
                 Button(onClick = onRefreshEmpty, modifier = Modifier.focusRequester(refreshFocusRequester)) {
-                    Text(stringResource(R.string.leaving_soon_refresh))
+                    Text(stringResource(emptyRefreshLabel))
                 }
             } else {
                 // The existing Discover browser requests its first card once after content composes.

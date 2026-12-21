@@ -53,6 +53,7 @@ import com.github.damontecres.wholphin.services.singleCancellationTarget
 import com.github.damontecres.wholphin.ui.Cards
 import com.github.damontecres.wholphin.ui.cards.DiscoverItemCard
 import com.github.damontecres.wholphin.ui.cards.DiscoverPersonRow
+import com.github.damontecres.wholphin.ui.cards.ItemCardImageType
 import com.github.damontecres.wholphin.ui.cards.ItemRow
 import com.github.damontecres.wholphin.ui.cards.SeasonCard
 import com.github.damontecres.wholphin.ui.collections.CollectionMovieAction
@@ -94,6 +95,7 @@ internal fun DiscoverMovieDetails(
     }
     val state by viewModel.state.collectAsState()
     val userConfig by viewModel.userConfig.collectAsState(null)
+    val canManageBlocklist by viewModel.canManageBlocklist.collectAsState(false)
     val requestEnabled by viewModel.requestEnabled.collectAsState(false)
     val collectionState by collectionViewModel.state.collectAsState()
 
@@ -137,6 +139,7 @@ internal fun DiscoverMovieDetails(
                     ) !=
                         null,
                 canRequest = requestEnabled,
+                canManageBlocklist = canManageBlocklist,
                 collectionState = collectionState,
                 onOpenCollection = { collectionState.link?.let(collectionViewModel::open) },
                 onRetryCollection = collectionViewModel::retry,
@@ -183,6 +186,9 @@ internal fun DiscoverMovieDetails(
                 },
                 trailerOnClick = {
                     TrailerService.onClick(context, it, viewModel::navigateTo, preferences.appPreferences.interfacePreferences.trailerApp)
+                },
+                toggleBlocklistOnClick = {
+                    viewModel.toggleBlocklist()
                 },
                 modifier = modifier,
             )
@@ -254,9 +260,11 @@ internal fun DiscoverMovieDetailsContent(
     onLongClickPerson: (Int, DiscoverItem) -> Unit,
     onLongClickSimilar: (Int, DiscoverItem) -> Unit,
     canRequest: Boolean = false,
+    canManageBlocklist: Boolean = false,
     collectionState: CollectionMovieLinkState = CollectionMovieLinkState(),
     onOpenCollection: () -> Unit = {},
     onRetryCollection: () -> Unit = {},
+    toggleBlocklistOnClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -341,6 +349,8 @@ internal fun DiscoverMovieDetailsContent(
                         cancelOnClick = cancelOnClick,
                         moreOnClick = moreOnClick,
                         goToOnClick = goToOnClick,
+                        toggleBlocklistOnClick = toggleBlocklistOnClick,
+                        canManageBlocklist = canManageBlocklist,
                         buttonOnFocusChanged = {
                             if (it.isFocused) {
                                 position = HEADER_ROW
@@ -493,6 +503,7 @@ fun TrailerRow(
                                 else -> null
                             }
                         SeasonCard(
+                            type = ItemCardImageType.UNKNOWN,
                             title = item.name,
                             subtitle = subtitle,
                             name = item.name,

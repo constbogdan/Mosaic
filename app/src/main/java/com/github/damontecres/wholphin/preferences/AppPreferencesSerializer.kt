@@ -151,6 +151,8 @@ class AppPreferencesSerializer
                                             addItemTypes(BaseItemKind.MOVIE.serialName)
                                             addItemTypes(BaseItemKind.SERIES.serialName)
                                         }.build()
+
+                                cardInterfacePreferences = defaultCardInterfacePreferences()
                             }.build()
 
                     advancedPreferences =
@@ -204,7 +206,7 @@ class AppPreferencesSerializer
         override suspend fun readFrom(input: InputStream): AppPreferences {
             try {
                 return AppPreferences.parseFrom(input).let { preferences ->
-                    UpdateSourceResolver.migrate(preferences)
+                    UpdateSourceResolver.migrate(preferences).withCardPreferencesDefaults()
                 }
             } catch (exception: InvalidProtocolBufferException) {
                 throw CorruptionException("Cannot read proto.", exception)
@@ -215,6 +217,26 @@ class AppPreferencesSerializer
             t: AppPreferences,
             output: OutputStream,
         ) = t.writeTo(output)
+    }
+
+internal fun defaultCardInterfacePreferences(): CardInterfacePreferences =
+    CardInterfacePreferences
+        .newBuilder()
+        .apply {
+            addAllWatchedIndicator(CardPreferences.ShowWatchIndicator.defaultValue)
+            addAllWatchedProgress(CardPreferences.ShowWatchProgress.defaultValue)
+            favoriteIndicator = CardPreferences.ShowFavoritesIndicator.defaultValue
+            unwatchedCount = CardPreferences.ShowUnwatchedCount.defaultValue
+            episodeEpisodeNumber = CardPreferences.ShowEpisodeNumber.defaultValue
+            episodeSeasonNumber = CardPreferences.ShowSeasonNumber.defaultValue
+            versionsIndicator = CardPreferences.ShowVersions.defaultValue
+        }.build()
+
+internal fun AppPreferences.withCardPreferencesDefaults(): AppPreferences =
+    if (interfacePreferences.hasCardInterfacePreferences()) {
+        this
+    } else {
+        updateInterfacePreferences { cardInterfacePreferences = defaultCardInterfacePreferences() }
     }
 
 inline fun AppPreferences.update(block: AppPreferences.Builder.() -> Unit): AppPreferences = toBuilder().apply(block).build()
@@ -288,6 +310,9 @@ inline fun AppPreferences.updateEnhancedFeaturesPreferences(block: EnhancedFeatu
     update {
         enhancedFeaturesPreferences = enhancedFeaturesPreferences.toBuilder().apply(block).build()
     }
+
+inline fun CardInterfacePreferences.update(block: CardInterfacePreferences.Builder.() -> Unit): CardInterfacePreferences =
+    toBuilder().apply(block).build()
 
 fun SubtitlePreferences.Builder.resetSubtitles() {
     fontSize = SubtitleSettings.FontSize.defaultValue.toInt()

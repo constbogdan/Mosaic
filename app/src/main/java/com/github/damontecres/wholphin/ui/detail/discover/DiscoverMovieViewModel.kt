@@ -13,6 +13,7 @@ import com.github.damontecres.wholphin.data.model.DiscoverItem
 import com.github.damontecres.wholphin.data.model.DiscoverRating
 import com.github.damontecres.wholphin.data.model.RemoteTrailer
 import com.github.damontecres.wholphin.data.model.RequestStatus
+import com.github.damontecres.wholphin.data.model.SeerrAvailability
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.data.model.SeerrPermission
 import com.github.damontecres.wholphin.data.model.Trailer
@@ -75,13 +76,14 @@ class DiscoverMovieViewModel
         @param:ApplicationContext private val context: Context,
         private val navigationManager: NavigationManager,
         private val backdropService: BackdropService,
-        val serverRepository: ServerRepository,
-        val seerrService: SeerrService,
+        override val serverRepository: ServerRepository,
+        override val seerrService: SeerrService,
         private val seerrAcquisitionTracker: SeerrAcquisitionTracker,
         private val enhancedFeatureGate: EnhancedFeatureGate,
-        private val seerrServerRepository: SeerrServerRepository,
+        override val seerrServerRepository: SeerrServerRepository,
         @Assisted val item: DiscoverItem,
-    ) : ViewModel() {
+    ) : ViewModel(),
+        DiscoverViewModel {
         @AssistedFactory
         interface Factory {
             fun create(item: DiscoverItem): DiscoverMovieViewModel
@@ -134,6 +136,10 @@ class DiscoverMovieViewModel
         }
 
         val userConfig = seerrServerRepository.current.map { it?.config }
+        val canManageBlocklist =
+            combine(seerrServerRepository.current, serverRepository.currentUserFlow) { current, user ->
+                current.canManageDiscoverBlocklist(user?.rowId)
+            }
         val requestEnabled =
             combine(seerrServerRepository.current, state) { current, state -> current.canRequestMovie(state.movie.successValue, false) }
         val request4kEnabled =
@@ -535,6 +541,19 @@ class DiscoverMovieViewModel
             profileSession = null
             openingSession = null
             _state.update { it.copy(profileLoading = LoadingState.Pending, requestData = SeerrRequestData()) }
+        }
+
+        fun toggleBlocklist() {
+            viewModelScope.launchIO {
+                val availability =
+                    SeerrAvailability.from(
+                        state.value.movie.successValue
+                            ?.mediaInfo
+                            ?.status,
+                    ) ?: SeerrAvailability.UNKNOWN
+                toggleBlocklist(item.id, SeerrItemType.MOVIE, availability)
+                retry()
+            }
         }
     }
 
