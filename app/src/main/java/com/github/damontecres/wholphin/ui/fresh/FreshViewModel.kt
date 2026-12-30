@@ -34,6 +34,7 @@ internal data class FreshScreenState(
     val page: Int = 0,
     val totalPages: Int = 0,
     val totalResults: Int = 0,
+    val itemCount: Int = 0,
     val status: FreshStatus.Status? = null,
     val loading: Boolean = false,
     val error: String? = null,
@@ -53,6 +54,7 @@ internal fun freshViewOptions(value: String?): ViewOptions =
                 spacing = it.spacing.coerceIn(0, 32),
                 showBackdrop = it.showBackdrop,
                 showTitles = it.showTitles,
+                showDetails = it.showDetails,
             )
         }
         ?: ViewOptions()
@@ -92,7 +94,6 @@ internal class FreshViewModel
         private var generation = 0L
         private var columns = 6
         private var viewportRows: Int? = null
-        private var lastRefresh = 0L
         private var shiftedOnce = false
 
         init {
@@ -104,7 +105,6 @@ internal class FreshViewModel
                     session = next
                     state.value = FreshScreenState(owner = next?.owner, loading = next != null)
                     viewportRows = null
-                    lastRefresh = 0
                     shiftedOnce = false
                     if (next != null) {
                         val saved = preferences.data.first()
@@ -167,16 +167,6 @@ internal class FreshViewModel
             request(1, eagerInitialFill = true)
         }
 
-        fun refresh() {
-            // Replacing a multi-page window on return from details would discard the originating card.
-            if (state.value.owner != null && state.value.page <= 1 && !state.value.loading &&
-                System.currentTimeMillis() - lastRefresh >= 60_000
-            ) {
-                shiftedOnce = false
-                request(1)
-            }
-        }
-
         fun retry() {
             if (state.value.owner == null || state.value.loading) return
             val failedPage = state.value.failedPage ?: 1
@@ -196,6 +186,7 @@ internal class FreshViewModel
                     page = 0,
                     totalPages = 0,
                     totalResults = 0,
+                    itemCount = 0,
                     status = null,
                     loading = false,
                     error = null,
@@ -271,6 +262,7 @@ internal class FreshViewModel
                                 page = result.page,
                                 totalPages = result.totalPages,
                                 totalResults = result.totalResults,
+                                itemCount = result.itemCount,
                                 status = result.status,
                                 loading = false,
                                 error = null,
@@ -278,7 +270,6 @@ internal class FreshViewModel
                                 focusedKey = entries.getOrNull(focusedIndex)?.key,
                                 gridEpoch = if (append) before.gridEpoch else before.gridEpoch + 1,
                             )
-                        lastRefresh = System.currentTimeMillis()
                         if (viewportRows != null || eagerInitialFill) prefetch()
                     } catch (cancel: CancellationException) {
                         throw cancel

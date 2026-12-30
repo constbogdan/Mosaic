@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -21,6 +20,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -53,6 +53,7 @@ import com.github.damontecres.wholphin.ui.components.ViewOptionsDialog
 import com.github.damontecres.wholphin.ui.discover.DiscoverGridHeader
 import com.github.damontecres.wholphin.ui.discover.DiscoverPosterGrid
 import com.github.damontecres.wholphin.ui.discover.LocalQuickMovieRequest
+import com.github.damontecres.wholphin.ui.discover.rememberHiddenActionRow
 import com.github.damontecres.wholphin.ui.nav.LocalActiveDrawerFocusRequester
 import com.github.damontecres.wholphin.ui.showToast
 import com.github.damontecres.wholphin.ui.tryRequestFocus
@@ -87,7 +88,9 @@ fun WatchlistV2Page(
     val randomFocusRequester = remember(state.owner) { FocusRequester() }
     val drawerFocusRequester = LocalActiveDrawerFocusRequester.current
     val isTop = viewModel.isWatchlistV2Top()
-    var showHeader by rememberSaveable(state.owner, state.category, state.filters) { mutableStateOf(true) }
+    val actionRow = rememberHiddenActionRow(state.owner, listOf(state.category, state.filters))
+    val actionRowRequester = remember(state.owner) { FocusRequester() }
+    actionRow.TransferWhenReady(actionRowRequester, isTop)
     var showViewOptions by remember(state.owner) { mutableStateOf(false) }
     var menu by remember(state.owner, state.category, state.filters) { mutableStateOf<WatchlistEntry?>(null) }
 
@@ -97,10 +100,10 @@ fun WatchlistV2Page(
         if (viewModel.isWatchlistV2Top() && !viewModel.state.value.restoreRandomFocus) viewModel.refresh()
     }
     // Match native Library's clicked-Random return: restore the header action, not the saved card.
-    LaunchedEffect(state.restoreRandomFocus, isTop, showHeader) {
+    LaunchedEffect(state.restoreRandomFocus, isTop, actionRow.visible) {
         if (state.restoreRandomFocus && isTop) {
-            if (!showHeader) {
-                showHeader = true
+            if (!actionRow.visible) {
+                actionRow.showWithoutTransfer()
             } else {
                 withFrameNanos { }
                 if (randomFocusRequester.tryRequestFocus()) {
@@ -121,6 +124,10 @@ fun WatchlistV2Page(
             state.loading || state.owner == null -> DataLoadingState.Loading
             else -> DataLoadingState.Success(emptyList())
         }
+    LaunchedEffect(state.owner, state.loading, state.entries.isEmpty(), state.error) {
+        if (state.entries.isEmpty() && !state.loading && state.owner != null) actionRow.showWithoutTransfer()
+        if (state.entries.isNotEmpty() && !state.restoreRandomFocus) actionRow.contentAvailable()
+    }
     val genreMediaType =
         state.filters.mediaType ?: when (state.category) {
             WatchlistCategory.MOVIES -> CatalogMediaType.MOVIE
@@ -128,14 +135,17 @@ fun WatchlistV2Page(
             else -> null
         }
 
+    val screenDescription = stringResource(R.string.watchlist_v2)
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().testTag("watchlist-v2-browser").semantics { contentDescription = screenDescription },
     ) {
         DiscoverGridHeader(
-            showHeader = showHeader,
-            showTitle = true,
-            title = stringResource(R.string.watchlist_v2),
+            showHeader = actionRow.visible,
+            actionRowFocusRequester = actionRowRequester,
+            onActionRowReady = actionRow::targetReady,
+            showTitle = false,
+            title = screenDescription,
             sortAndDirection = DiscoverSortAndDirection(),
             onSortChange = {},
             sortOptions = emptyList(),
@@ -211,7 +221,7 @@ fun WatchlistV2Page(
                     modifier = Modifier.focusRequester(randomFocusRequester).semantics { contentDescription = randomDescription },
                 )
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(actionRow.modifier(gridFocusRequester, state.entries.isNotEmpty())),
         )
         if (state.entries.isNotEmpty() && state.error != null) {
             Text(state.error.orEmpty())
@@ -234,16 +244,17 @@ fun WatchlistV2Page(
                         menu = entry
                     }
                 },
-                positionCallback = { columns, index ->
-                    showHeader = state.restoreRandomFocus || index < columns
-                    viewModel.position(index, columns)
-                },
+                positionCallback = { columns, index -> viewModel.position(index, columns) },
                 gridFocusRequester = gridFocusRequester,
                 initialPosition = state.focusedIndex,
                 totalItems = state.totalResults,
                 positionOffset = (state.firstPage - 1) * WATCHLIST_PAGE_SIZE,
                 itemKey = { entries[it].gridId },
                 focusAnchorKey = state.focusedKey?.let { "${it.mediaType}:${it.tmdbId}" },
+                onFirstRowUp = actionRow::reveal,
+                absoluteFirstRowOnly = true,
+                onGridFocusChanged = actionRow::gridFocusChanged,
+                requestInitialFocus = !actionRow.visible && !showViewOptions && !state.restoreRandomFocus,
                 onViewportRowsChanged = viewModel::viewportRows,
                 onBackToFirstResult = viewModel::backToFirst,
                 useBackDispatcherFallback = isTop,

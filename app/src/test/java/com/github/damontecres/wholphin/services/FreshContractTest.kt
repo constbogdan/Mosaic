@@ -67,14 +67,45 @@ class FreshContractTest {
                     assertEquals(4, page.totalPages)
                 }
             }
-            assertEquals(15, requests.size)
+            assertEquals(FreshCategory.entries.size * FreshSort.entries.size, requests.size)
             requests.forEachIndexed { index, request ->
                 assertEquals("/api/v1/fresh", request.url.encodedPath)
                 assertEquals("2", request.url.queryParameter("page"))
-                val category = FreshCategory.entries[index / 3]
+                val category = FreshCategory.entries[index / FreshSort.entries.size]
                 assertEquals(category.mediaType.value, request.url.queryParameter("mediaType"))
                 assertEquals(category.classification?.value, request.url.queryParameter("category"))
-                assertEquals(FreshSort.entries[index % 3].query.value, request.url.queryParameter("sort"))
+                assertEquals(FreshSort.entries[index % FreshSort.entries.size].query.value, request.url.queryParameter("sort"))
+                assertEquals("included", request.url.queryParameter("visibility"))
+            }
+        }
+
+    @Test fun categoriesAlwaysRequestIncludedAndKeepQueryAndEligibleCountsDistinct() =
+        runTest {
+            val requests = mutableListOf<Request>()
+            val feed =
+                backend(
+                    """{"page":1,"totalPages":0,"totalResults":0,"status":{"status":"ready","refreshing":false,"backfillComplete":true,"itemCount":12,"pendingWork":0},"results":[]}""",
+                    requests,
+                )
+            FreshCategory.entries.forEach { category ->
+                val page = feed.page(category, FreshSort.VOTES, 1)
+                assertEquals(12, page.itemCount)
+                assertEquals(0, page.totalResults)
+            }
+            assertEquals(FreshCategory.entries.size, requests.size)
+            val expectedQueries =
+                listOf(
+                    "all" to null,
+                    "movie" to null,
+                    "tv" to null,
+                    "all" to "animation",
+                    "all" to "documentary",
+                )
+            requests.forEachIndexed { index, request ->
+                assertEquals("included", request.url.queryParameter("visibility"))
+                assertEquals(expectedQueries[index].first, request.url.queryParameter("mediaType"))
+                assertEquals(expectedQueries[index].second, request.url.queryParameter("category"))
+                assertEquals("vote_count", request.url.queryParameter("sort"))
             }
         }
 
@@ -129,6 +160,24 @@ class FreshContractTest {
             }
             assertEquals(listOf("animation", "documentary"), requests.map { it.url.queryParameter("category") })
             assertTrue(requests.all { it.url.queryParameter("mediaType") == "all" })
+        }
+
+    @Test fun blankArtworkUsesNativeMissingImageFallback() =
+        runTest {
+            val feed =
+                backend(
+                    """{"page":1,"totalPages":1,"totalResults":1,"status":{"status":"ready","refreshing":false,"backfillComplete":true,"itemCount":1,"pendingWork":0},"results":[{"id":42,"mediaType":"movie","freshFirstSeenAt":"2026-11-12T00:00:00Z","title":"Movie","posterPath":"","backdropPath":""}]}""",
+                    mutableListOf(),
+                )
+            val item =
+                feed
+                    .page(FreshCategory.ALL, FreshSort.FRESHEST, 1)
+                    .entries
+                    .single()
+                    .item
+            assertEquals(null, item.posterUrl)
+            assertEquals(null, item.backDropUrl)
+            assertEquals(null, item.overview)
         }
 
     @Test fun disabledAndMalformedPagesAreDistinguished() =

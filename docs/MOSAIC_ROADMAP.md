@@ -108,6 +108,25 @@ behavior need per-surface evidence. Seerr owns its datasets, retention and serve
 backend query, snapshot and SQL changes require separate authorization. A local Fresh worktree
 contains historical uncommitted material; compare it with integrated behavior before reusing it.
 
+**Local candidate, unpublished:** Stage 4D.1 aligns Fresh with the native Discover header and
+poster grid. Mosaic requests Included visibility and exposes five server-side categories. The
+operator reports all six physical-TV acceptance groups passing on the 4D.1C.1 Debug APK; this is
+group-level evidence, not exhaustive production or session-switch validation.
+
+**Local candidate, unpublished:** Stage 4D.1B adds an opt-in shared hidden
+action-row interaction to Fresh and Watchlist V2, retaining the native browser and Fresh focus
+safeguards. The operator accepted Part 1 on the earlier APK and reports all six acceptance groups
+passing on the revised APK. Request counts, quantitative performance, exhaustive outages and
+optional playback decoder paths remain unverified.
+
+**Future direction, not authorized for implementation:** retain the simple five-category Fresh and
+Watchlist V2 interfaces. Consider independent media-type and category queries for suitable native
+Movies and Shows pages, with illustrative All, Live Action, Animation and Documentary tabs within
+each media context. Labels and classification semantics require separate design; Live Action must
+not be assumed to mean merely excluding Animation and Documentary. Reuse native browsing components,
+respect dataset ownership, and verify each backend contract: Jellyfin library and Seerr catalog
+filtering may require different implementations.
+
 ## Collections and franchises
 
 **Integrated / partly accepted:** Collections browsing and Details combine catalog context with

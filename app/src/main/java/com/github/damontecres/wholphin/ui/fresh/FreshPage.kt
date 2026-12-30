@@ -1,13 +1,6 @@
 package com.github.damontecres.wholphin.ui.fresh
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,46 +13,39 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.tv.material3.Button
 import androidx.tv.material3.Text
 import com.github.damontecres.wholphin.R
 import com.github.damontecres.wholphin.api.seerr.model.FreshStatus
+import com.github.damontecres.wholphin.data.filter.DiscoverSortAndDirection
 import com.github.damontecres.wholphin.data.model.SeerrItemType
 import com.github.damontecres.wholphin.preferences.AppPreference
 import com.github.damontecres.wholphin.services.FreshCategory
 import com.github.damontecres.wholphin.services.FreshSort
 import com.github.damontecres.wholphin.ui.AppColors
-import com.github.damontecres.wholphin.ui.cards.DiscoverItemCard
 import com.github.damontecres.wholphin.ui.components.ExpandableFaButton
 import com.github.damontecres.wholphin.ui.components.LoadingPage
 import com.github.damontecres.wholphin.ui.components.ViewOptions
 import com.github.damontecres.wholphin.ui.components.ViewOptionsDialog
 import com.github.damontecres.wholphin.ui.components.rememberCustomPageDetailsReturnEpoch
 import com.github.damontecres.wholphin.ui.components.rememberCustomPageFocusOwner
-import com.github.damontecres.wholphin.ui.detail.CardGrid
+import com.github.damontecres.wholphin.ui.discover.DiscoverGridHeader
+import com.github.damontecres.wholphin.ui.discover.DiscoverPosterGrid
 import com.github.damontecres.wholphin.ui.discover.LocalQuickMovieRequest
+import com.github.damontecres.wholphin.ui.discover.rememberHiddenActionRow
 import com.github.damontecres.wholphin.ui.nav.LocalActiveDrawerFocusRequester
 import com.github.damontecres.wholphin.ui.tryRequestFocus
+import com.github.damontecres.wholphin.util.DataLoadingState
 
 private val freshPresentationOptions =
     listOf<AppPreference<ViewOptions, out Any?>>(
@@ -67,6 +53,7 @@ private val freshPresentationOptions =
         ViewOptions.ViewOptionsSpacing,
         ViewOptions.ViewOptionsShowTitles,
         ViewOptions.ViewOptionsBackdrop,
+        ViewOptions.ViewOptionsDetailHeader,
         ViewOptions.ViewOptionsReset,
     )
 
@@ -95,8 +82,10 @@ internal fun FreshPage(
 ) {
     val state = viewModel.state.collectAsState().value
     val quickMovieRequest = LocalQuickMovieRequest.current
-    var ribbonVisible by remember(state.owner) { mutableStateOf(false) }
-    var ribbonHasFocus by remember(state.owner) { mutableStateOf(false) }
+    val isTop = viewModel.isFreshTop()
+    val actionRow = rememberHiddenActionRow(state.owner, listOf(state.category, state.sort))
+    val actionRowRequester = remember(state.owner) { FocusRequester() }
+    actionRow.TransferWhenReady(actionRowRequester, isTop)
     var requestCategoryFocus by remember(state.owner) { mutableStateOf(false) }
     var showViewOptions by remember(state.owner) { mutableStateOf(false) }
     var restoreViewOptionsFocus by remember(state.owner) { mutableStateOf(false) }
@@ -104,25 +93,30 @@ internal fun FreshPage(
     val gridFocusRequester = remember(state.owner, state.category, state.sort) { FocusRequester() }
     val viewOptionsFocusRequester = remember(state.owner) { FocusRequester() }
     val retryFocusRequester = remember(state.owner) { FocusRequester() }
-    val isTop = viewModel.isFreshTop()
     val restoreFocusEpoch =
         rememberCustomPageDetailsReturnEpoch(
             isTop = isTop,
             focusAnchorKey = state.focusedKey,
-            ribbonHasFocus = ribbonHasFocus,
-            scopeKey = Triple(state.owner, state.category, state.sort),
+            ribbonHasFocus = actionRow.hasFocus,
+            scopeKey = listOf(state.owner, state.category, state.sort),
         )
     val drawerFocusRequester = LocalActiveDrawerFocusRequester.current
-    var gridReady by remember(state.owner, state.category, state.sort, state.gridEpoch, state.viewOptions.columns) {
+    var gridReady by remember(
+        state.owner,
+        state.category,
+        state.sort,
+        state.gridEpoch,
+        state.viewOptions.columns,
+    ) {
         mutableStateOf(false)
     }
     val pageFocusModifier =
         rememberCustomPageFocusOwner(
             isTop = isTop,
             contentReady = gridReady && state.entries.isNotEmpty(),
-            mayFocusGrid = !ribbonVisible && !showViewOptions,
+            mayFocusGrid = !actionRow.visible && !showViewOptions,
             gridFocusRequester = gridFocusRequester,
-            ribbonVisible = ribbonVisible && !showViewOptions,
+            ribbonVisible = actionRow.visible && !showViewOptions,
             ribbonFocusRequester = categoryFocusRequesters[state.category],
         )
     val focused = state.entries.getOrNull(state.focusedIndex)
@@ -131,17 +125,17 @@ internal fun FreshPage(
     }
     LaunchedEffect(state.owner, state.loading, state.entries.isEmpty(), state.error) {
         if (state.entries.isEmpty() && !state.loading && (state.owner != null || state.error != null)) {
-            ribbonVisible = true
-            if (state.error != null && state.owner != null && !ribbonHasFocus) {
+            actionRow.showWithoutTransfer()
+            if (state.error != null && state.owner != null && !actionRow.hasFocus) {
                 withFrameNanos { }
                 retryFocusRequester.tryRequestFocus()
-            } else if (state.error == null && !ribbonHasFocus) {
+            } else if (state.error == null && !actionRow.hasFocus) {
                 requestCategoryFocus = true
             }
         }
     }
-    LaunchedEffect(ribbonVisible, requestCategoryFocus, state.category) {
-        if (ribbonVisible && requestCategoryFocus) {
+    LaunchedEffect(actionRow.visible, requestCategoryFocus, state.category) {
+        if (actionRow.visible && requestCategoryFocus) {
             withFrameNanos { }
             if (categoryFocusRequesters[state.category]?.tryRequestFocus() == true) requestCategoryFocus = false
         }
@@ -152,23 +146,22 @@ internal fun FreshPage(
             if (viewOptionsFocusRequester.tryRequestFocus()) restoreViewOptionsFocus = false
         }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
-    Column(modifier.fillMaxSize().then(pageFocusModifier)) {
-        AnimatedVisibility(visible = ribbonVisible, enter = expandVertically(), exit = shrinkVertically()) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, top = 16.dp, end = 40.dp, bottom = 4.dp)
-                        .onFocusChanged { ribbonHasFocus = it.hasFocus }
-                        .focusGroup()
-                        .onPreviewKeyEvent {
-                            it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown &&
-                                state.entries.isNotEmpty() && gridFocusRequester.tryRequestFocus()
-                        },
-            ) {
+    val screenDescription = stringResource(R.string.fresh)
+    Column(modifier.fillMaxSize().then(pageFocusModifier).semantics { contentDescription = screenDescription }) {
+        DiscoverGridHeader(
+            showHeader = actionRow.visible,
+            actionRowFocusRequester = actionRowRequester,
+            onActionRowReady = actionRow::targetReady,
+            showTitle = false,
+            title = screenDescription,
+            sortAndDirection = DiscoverSortAndDirection(),
+            onSortChange = {},
+            sortOptions = emptyList(),
+            getPossibleFilterValues = { emptyList() },
+            onClickShowViewOptions = { showViewOptions = true },
+            modifier =
+                Modifier.fillMaxWidth().then(actionRow.modifier(gridFocusRequester, state.entries.isNotEmpty())),
+            leadingContent = {
                 FreshCategory.entries.forEach { category ->
                     val description = stringResource(category.title())
                     ExpandableFaButton(
@@ -186,7 +179,8 @@ internal fun FreshPage(
                                 },
                     )
                 }
-                Spacer(Modifier.weight(1f))
+            },
+            trailingContent = {
                 val optionsDescription = stringResource(R.string.view_options)
                 ExpandableFaButton(
                     title = R.string.view_options,
@@ -200,6 +194,7 @@ internal fun FreshPage(
                         FreshSort.FRESHEST -> R.string.fresh_sort_freshest
                         FreshSort.OLDEST -> R.string.fresh_sort_oldest
                         FreshSort.RATING -> R.string.fresh_sort_rating
+                        FreshSort.VOTES -> R.string.fresh_sort_votes
                     }
                 val sortDescription = stringResource(sortTitle)
                 ExpandableFaButton(
@@ -209,8 +204,8 @@ internal fun FreshPage(
                     enabled = state.owner != null,
                     modifier = Modifier.semantics { contentDescription = sortDescription },
                 )
-            }
-        }
+            },
+        )
         state.error?.let { error ->
             Text(error, Modifier.padding(16.dp))
             Button(
@@ -238,20 +233,16 @@ internal fun FreshPage(
             Text(stringResource(message), Modifier.padding(16.dp))
         } else {
             key(state.owner, state.category, state.sort, state.gridEpoch, state.viewOptions.columns) {
-                CardGrid(
-                    pager = state.entries,
+                DiscoverPosterGrid(
+                    state = DataLoadingState.Success(state.entries),
+                    itemForCard = { it.item },
                     totalItems = state.totalResults,
                     focusAnchorKey = state.focusedKey,
                     focusRequestEpoch = restoreFocusEpoch,
-                    onGridFocusChanged = { focused ->
-                        if (focused) ribbonVisible = false
-                    },
+                    onGridFocusChanged = actionRow::gridFocusChanged,
                     onViewportRowsChanged = viewModel::viewportRows,
-                    onFirstRowUp = {
-                        ribbonVisible = true
-                        requestCategoryFocus = true
-                        true
-                    },
+                    onFirstRowUp = actionRow::reveal,
+                    absoluteFirstRowOnly = true,
                     useBackDispatcherFallback = isTop,
                     itemKey = { state.entries[it].key },
                     onClickItem = { _, entry -> viewModel.open(entry) },
@@ -260,32 +251,18 @@ internal fun FreshPage(
                             quickMovieRequest.open(entry.item, onOpenDetails = { viewModel.open(entry) })
                         }
                     },
-                    onClickPlay = { _, _ -> },
-                    letterPosition = { 0 },
                     gridFocusRequester = gridFocusRequester,
                     leftmostItemFocusRequester = drawerFocusRequester,
                     onFocusTargetReady = { gridReady = true },
+                    requestInitialFocus = false,
                     initialPosition = state.focusedIndex,
-                    positionCallback = { columns, index ->
-                        viewModel.position(index, columns)
-                    },
-                    showJumpButtons = false,
-                    showLetterButtons = false,
+                    positionCallback = freshGridPositionCallback(viewModel::position),
                     columns = state.viewOptions.columns,
                     spacing = state.viewOptions.spacing.dp,
+                    showTitles = state.viewOptions.showTitles,
+                    showDetails = state.viewOptions.showDetails,
+                    useFallbackText = true,
                     modifier = Modifier.weight(1f),
-                    cardContent = { (entry, _, onClick, onLongClick, _, cardModifier) ->
-                        DiscoverItemCard(
-                            item = entry?.item,
-                            onClick = onClick,
-                            onLongClick = onLongClick,
-                            modifier = cardModifier,
-                            showOverlay = true,
-                            useFallbackText = true,
-                            showTitles = state.viewOptions.showTitles,
-                            width = Dp.Unspecified,
-                        )
-                    },
                 )
             }
         }

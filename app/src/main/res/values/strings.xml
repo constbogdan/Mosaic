@@ -184,6 +184,7 @@
     <string name="fresh_sort_freshest">Freshest</string>
     <string name="fresh_sort_oldest">Oldest</string>
     <string name="fresh_sort_rating">Rating</string>
+    <string name="fresh_sort_votes">Vote count</string>
     <string name="fresh_empty">No Fresh items in this category.</string>
     <string name="fresh_disabled">Fresh is disabled on this Seerr server.</string>
     <string name="fresh_preparing">Fresh is preparing. Check again shortly.</string>

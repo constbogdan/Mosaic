@@ -1436,6 +1436,13 @@ class BasicUiTests {
         every { viewModel.repository } returns repository
         every { viewModel.isWatchlistV2Top() } returns true
         composeTestRule.setContent { WholphinTheme { WatchlistV2Page(viewModel = viewModel) } }
+        composeTestRule.onNodeWithContentDescription("Watchlist V2").assertExists()
+        composeTestRule.onAllNodesWithText("Watchlist V2").assertCountEquals(0)
+        composeTestRule.onNodeWithContentDescription("All").assertDoesNotExist()
+        composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).requestFocus().performKeyInput {
+            pressKey(Key.DirectionUp)
+        }
+        composeTestRule.onNodeWithText("1 / 1").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("All").assertIsDisplayed()
         composeTestRule
             .onNodeWithContentDescription("Documentary")
@@ -1450,8 +1457,15 @@ class BasicUiTests {
         composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).assertIsNotFocused()
         composeTestRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).assertIsFocused()
+        composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).performKeyInput { pressKey(Key.DirectionUp) }
         composeTestRule.onNodeWithContentDescription("Movies").requestFocus().performClickEnter()
         verify(exactly = 1) { viewModel.category(WatchlistCategory.MOVIES) }
+        composeTestRule.runOnIdle {
+            screen.value = screen.value.copy(category = WatchlistCategory.MOVIES, entries = emptyList(), loading = true)
+        }
+        composeTestRule.onNodeWithContentDescription("Movies").assertIsFocused()
+        composeTestRule.runOnIdle { screen.value = screen.value.copy(entries = listOf(row), loading = false) }
+        composeTestRule.onNodeWithContentDescription("Movies").assertIsFocused()
         composeTestRule.onNodeWithContentDescription("Owned: All").requestFocus().performClickEnter()
         verify(exactly = 1) { viewModel.owned(WatchlistFilter.YES) }
         composeTestRule.onNodeWithText("Recently added").requestFocus().performClickEnter()
@@ -1459,6 +1473,33 @@ class BasicUiTests {
         verify(exactly = 1) { viewModel.sort(WatchlistSort.TITLE_ASC) }
         composeTestRule.onNodeWithContentDescription("View options").requestFocus().performClickEnter()
         composeTestRule.onAllNodesWithText("View options").assertCountEquals(2)
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land")
+    fun watchlist_v2_deep_window_up_does_not_reveal_actions() {
+        val row =
+            WatchlistEntry(
+                MediaKey.Catalog(CatalogMediaType.MOVIE, 42),
+                "Saved 42",
+                Instant.EPOCH,
+                null,
+                null,
+                null,
+                DiscoverItem(42, SeerrItemType.MOVIE, "Saved 42", null, null, SeerrAvailability.UNKNOWN, null, null, null, null, null),
+            )
+        val repository = mockk<WatchlistRepository>()
+        every { repository.state } returns MutableStateFlow(WatchlistSnapshot(owner = "viewer"))
+        val viewModel = mockk<WatchlistViewModel>(relaxed = true)
+        every { viewModel.state } returns
+            MutableStateFlow(WatchlistScreenState(owner = "viewer", entries = listOf(row), firstPage = 2, totalResults = 21))
+        every { viewModel.repository } returns repository
+        every { viewModel.isWatchlistV2Top() } returns true
+        composeTestRule.setContent { WholphinTheme { WatchlistV2Page(viewModel = viewModel) } }
+        composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).requestFocus().performKeyInput {
+            pressKey(Key.DirectionUp)
+        }
+        composeTestRule.onNodeWithContentDescription("All").assertDoesNotExist()
     }
 
     @Test
@@ -1473,7 +1514,7 @@ class BasicUiTests {
                 )
             }
         }
-        composeTestRule.onNodeWithText("Watchlist V2").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("watchlist-v2-browser").assertExists()
     }
 
     @Test
@@ -1501,6 +1542,9 @@ class BasicUiTests {
         every { viewModel.isWatchlistV2Top() } returns true
         composeTestRule.setContent { WholphinTheme { WatchlistV2Page(viewModel = viewModel) } }
 
+        composeTestRule.onNode(hasText("Saved 42") and hasClickAction()).requestFocus().performKeyInput {
+            pressKey(Key.DirectionUp)
+        }
         composeTestRule.onNodeWithContentDescription("Random").requestFocus().performClickEnter()
         verify(exactly = 1) { viewModel.random() }
         composeTestRule.runOnIdle { screen.value = screen.value.copy(restoreRandomFocus = true) }
@@ -3702,9 +3746,17 @@ class BasicUiTests {
         every { viewModel.isFreshTop() } returns true
         every { viewModel.category(any()) } answers { screen.value = screen.value.copy(category = firstArg()) }
         composeTestRule.setContent { WholphinTheme { FreshPage(viewModel = viewModel) } }
+        composeTestRule.onNodeWithContentDescription("Fresh").assertExists()
+        composeTestRule.onAllNodesWithText("Fresh").assertCountEquals(0)
         composeTestRule.onNode(hasText("Fresh 1") and hasClickAction()).assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
+        composeTestRule.onNodeWithText("1 / 20").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("All").assertIsFocused()
+        composeTestRule.onNodeWithContentDescription("Movies").assertExists()
+        composeTestRule.onNodeWithContentDescription("Shows").assertExists()
+        composeTestRule.onNodeWithContentDescription("Animation").assertExists()
         composeTestRule.onNodeWithContentDescription("Documentary").assertExists()
+        composeTestRule.onAllNodesWithContentDescription("Refresh").assertCountEquals(0)
+        composeTestRule.onAllNodesWithContentDescription("Included").assertCountEquals(0)
         composeTestRule.onNodeWithContentDescription("All").performKeyInput { pressKey(Key.DirectionDown) }
         composeTestRule.onNode(hasText("Fresh 1") and hasClickAction()).assertIsFocused()
         composeTestRule.onAllNodesWithContentDescription("All").assertCountEquals(0)
