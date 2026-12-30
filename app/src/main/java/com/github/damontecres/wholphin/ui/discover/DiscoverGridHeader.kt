@@ -3,6 +3,7 @@ package com.github.damontecres.wholphin.ui.discover
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +52,8 @@ fun DiscoverGridHeader(
     leadingContent: (@Composable RowScope.() -> Unit)? = null,
     trailingContent: (@Composable RowScope.() -> Unit)? = null,
     showViewOptionsButton: Boolean = false,
+    actionRowFocusRequester: FocusRequester? = null,
+    onActionRowReady: (() -> Unit)? = null,
 ) {
     AnimatedVisibility(
         showHeader,
@@ -72,7 +76,10 @@ fun DiscoverGridHeader(
                 modifier =
                     Modifier
                         .padding(start = 16.dp, end = endPadding)
+                        .then(if (actionRowFocusRequester != null) Modifier.focusRequester(actionRowFocusRequester) else Modifier)
+                        .then(if (onActionRowReady != null) Modifier.onGloballyPositioned { onActionRowReady() } else Modifier)
                         .focusRestorer()
+                        .then(if (actionRowFocusRequester != null) Modifier.focusGroup() else Modifier)
                         .fillMaxWidth(),
             ) {
                 if (leadingContent != null) {

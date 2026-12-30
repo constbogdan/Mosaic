@@ -29,6 +29,24 @@ own authority.
 
 ## Baseline and active work
 
+Stage 4D.1 is an unpublished Fresh native-browsing candidate based on main
+`9cc5e7716b74c70e953c2722c257300226ae3b84`. It reuses the Discover header and poster grid while
+retaining Fresh's session fence, typed keys, server-side paging and independent View Options.
+Fresh explicitly requests Included visibility, not a local eligibility or membership calculation.
+Its five categories are server queries. Ordinary resume does not reload the feed; a new destination
+entry creates a new ViewModel and initial query, while retry remains available. The operator reports
+all six 4D.1C.1 physical-TV acceptance groups passing on the tested Debug APK. This is group-level
+operator evidence, not independent proof of every exceptional scenario or production performance.
+The Movies membership checkpoint remains separate and must not be inferred to be part of this work.
+
+Stage 4D.1B adds a local, opt-in shared hidden action row to Fresh and Watchlist V2. It uses the
+absolute dataset position, not a loaded-window index, for first-row Up. Native Discover keeps its
+existing behavior. Fresh's loading focus owner and Details-return epoch remain intentionally in
+place as safeguards in the accepted candidate. The header/selected-details layouts are separate.
+The operator reported Part 1 on the earlier 4D.1B APK and all six acceptance groups on the later
+4D.1C.1 APK. Exact request counts, quantitative performance, exhaustive outages, session-switch
+permutations and optional playback decoder paths remain unverified. The candidate is unpublished.
+
 Stage 3B is integrated and published to Development v1.0.135. Its recorded device scenarios do not
 establish every playback or Zidoo case. Stage 3C is a local, uncommitted native upstream merge
 candidate; preserve the separate unpublished Movies membership checkpoint for Stage 4. A native

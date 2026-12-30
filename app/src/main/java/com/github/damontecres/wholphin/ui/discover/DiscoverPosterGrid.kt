@@ -66,17 +66,25 @@ fun <T : CardGridItem> DiscoverPosterGrid(
     showTitles: Boolean = true,
     showDetails: Boolean = false,
     showLogos: Boolean = false,
+    focusRequestEpoch: Long = 0,
+    onGridFocusChanged: ((Boolean) -> Unit)? = null,
+    onFirstRowUp: (() -> Boolean)? = null,
+    absoluteFirstRowOnly: Boolean = false,
+    onFocusTargetReady: (() -> Unit)? = null,
+    requestInitialFocus: Boolean = true,
 ) {
     when (state) {
         DataLoadingState.Pending, DataLoadingState.Loading -> {
-            LoadingPage(Modifier)
+            LoadingPage(Modifier, focusEnabled = requestInitialFocus)
         }
 
         is DataLoadingState.Error -> {
             ErrorMessage(state, Modifier)
             if (onRetry != null) {
                 val retryFocusRequester = remember { FocusRequester() }
-                LaunchedEffect(retryFocusRequester) { retryFocusRequester.tryRequestFocus() }
+                LaunchedEffect(retryFocusRequester, requestInitialFocus) {
+                    if (requestInitialFocus) retryFocusRequester.tryRequestFocus()
+                }
                 Button(onClick = onRetry, modifier = Modifier.focusRequester(retryFocusRequester)) {
                     Text(stringResource(R.string.retry))
                 }
@@ -86,7 +94,9 @@ fun <T : CardGridItem> DiscoverPosterGrid(
         is DataLoadingState.Success -> {
             if (state.data.isEmpty() && onRefreshEmpty != null) {
                 val refreshFocusRequester = remember { FocusRequester() }
-                LaunchedEffect(refreshFocusRequester) { refreshFocusRequester.tryRequestFocus() }
+                LaunchedEffect(refreshFocusRequester, requestInitialFocus) {
+                    if (requestInitialFocus) refreshFocusRequester.tryRequestFocus()
+                }
                 Text(emptyMessage ?: stringResource(R.string.no_results))
                 Button(onClick = onRefreshEmpty, modifier = Modifier.focusRequester(refreshFocusRequester)) {
                     Text(stringResource(emptyRefreshLabel))
@@ -117,6 +127,12 @@ fun <T : CardGridItem> DiscoverPosterGrid(
                     showTitles = showTitles,
                     showDetails = showDetails,
                     showLogos = showLogos,
+                    focusRequestEpoch = focusRequestEpoch,
+                    onGridFocusChanged = onGridFocusChanged,
+                    onFirstRowUp = onFirstRowUp,
+                    absoluteFirstRowOnly = absoluteFirstRowOnly,
+                    onFocusTargetReady = onFocusTargetReady,
+                    requestInitialFocus = requestInitialFocus,
                 )
             }
         }
@@ -149,8 +165,16 @@ private fun <T : CardGridItem> DiscoverPosterCards(
     showTitles: Boolean,
     showDetails: Boolean,
     showLogos: Boolean,
+    focusRequestEpoch: Long,
+    onGridFocusChanged: ((Boolean) -> Unit)?,
+    onFirstRowUp: (() -> Boolean)?,
+    absoluteFirstRowOnly: Boolean,
+    onFocusTargetReady: (() -> Unit)?,
+    requestInitialFocus: Boolean,
 ) {
-    LaunchedEffect(gridFocusRequester) { gridFocusRequester.tryRequestFocus() }
+    LaunchedEffect(gridFocusRequester, requestInitialFocus) {
+        if (requestInitialFocus) gridFocusRequester.tryRequestFocus()
+    }
     // Paging replaces the list while focus can stay on the same card. Keep the
     // selected index across those replacements; the parent remounts this grid
     // when the browsing identity (category/filter) actually changes.
@@ -192,6 +216,13 @@ private fun <T : CardGridItem> DiscoverPosterCards(
             alignWindowToAbsoluteRows = positionOffset > 0,
             itemKey = itemKey,
             focusAnchorKey = focusAnchorKey,
+            focusRequestEpoch = focusRequestEpoch,
+            onGridFocusChanged = onGridFocusChanged,
+            onFirstRowUp =
+                onFirstRowUp?.let { callback ->
+                    { if (!absoluteFirstRowOnly || isAbsoluteFirstRow(positionOffset, focusedIndex, columns)) callback() else false }
+                },
+            onFocusTargetReady = onFocusTargetReady,
             onViewportRowsChanged = onViewportRowsChanged,
             onBackToFirstResult = onBackToFirstResult,
             useBackDispatcherFallback = useBackDispatcherFallback,

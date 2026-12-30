@@ -35,14 +35,159 @@ import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FreshViewModelTest {
+    @Test fun newModelLoadsOnceAndPresentationChangesDoNotReload() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val calls = mutableListOf<Int>()
+                val backend =
+                    object : FreshBackend {
+                        override suspend fun page(
+                            category: FreshCategory,
+                            sort: FreshSort,
+                            page: Int,
+                        ): FreshPageData {
+                            calls += page
+                            return this@FreshViewModelTest.page(1, total = 20).copy(totalPages = 1)
+                        }
+                    }
+                val first = model(backend)
+                runCurrent()
+                assertEquals(listOf(1), calls)
+                val original = first.state.value.entries
+                first.saveViewOptions(
+                    first.state.value.viewOptions
+                        .copy(showTitles = false),
+                )
+                runCurrent()
+                assertEquals(listOf(1), calls)
+                assertEquals(original, first.state.value.entries)
+
+                // A new ViewModel is a fixture for a new entry, not proof of device navigation disposal.
+                model(backend)
+                runCurrent()
+                assertEquals(listOf(1, 1), calls)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test fun switchingOwnerRejectsPreviousSessionResponse() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val oldResult = CompletableDeferred<FreshPageData>()
+                var oldCurrent = true
+                val oldBackend =
+                    object : FreshBackend {
+                        override suspend fun page(
+                            category: FreshCategory,
+                            sort: FreshSort,
+                            page: Int,
+                        ): FreshPageData = withContext(NonCancellable) { oldResult.await() }
+                    }
+                val newBackend =
+                    object : FreshBackend {
+                        override suspend fun page(
+                            category: FreshCategory,
+                            sort: FreshSort,
+                            page: Int,
+                        ): FreshPageData = this@FreshViewModelTest.page(1, total = 20).copy(totalPages = 1)
+                    }
+                val client = SeerrApiClient("http://seerr.invalid/api/v1", null, OkHttpClient())
+                val sessions = MutableStateFlow<FreshSession?>(FreshSession("old", oldBackend, { oldCurrent }, client))
+                val source = mockk<FreshSessionSource>()
+                every { source.sessions } returns sessions
+                val vm = model(source)
+                runCurrent()
+                oldCurrent = false
+                sessions.value = FreshSession("new", newBackend, { true }, client)
+                runCurrent()
+                oldResult.complete(page(1))
+                runCurrent()
+                assertEquals("new", vm.state.value.owner)
+                assertEquals(20, vm.state.value.totalResults)
+                assertEquals(20, vm.state.value.entries.size)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test fun delayedCategoryResponseCannotReplaceNewQuery() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val old = CompletableDeferred<FreshPageData>()
+                val backend =
+                    object : FreshBackend {
+                        override suspend fun page(
+                            category: FreshCategory,
+                            sort: FreshSort,
+                            page: Int,
+                        ): FreshPageData =
+                            if (category == FreshCategory.ANIMATION) {
+                                withContext(NonCancellable) { old.await() }
+                            } else {
+                                this@FreshViewModelTest.page(page)
+                            }
+                    }
+                val vm = model(backend)
+                runCurrent()
+                vm.category(FreshCategory.ANIMATION)
+                runCurrent()
+                vm.category(FreshCategory.SHOWS)
+                runCurrent()
+                old.complete(page(1, 1))
+                runCurrent()
+                assertEquals(FreshCategory.SHOWS, vm.state.value.category)
+                assertEquals(45, vm.state.value.totalResults)
+                assertEquals(20, vm.state.value.entries.size)
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
+    @Test fun categoriesResetPagingAndPreserveSort() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            try {
+                val calls = mutableListOf<Triple<FreshCategory, FreshSort, Int>>()
+                val backend =
+                    object : FreshBackend {
+                        override suspend fun page(
+                            category: FreshCategory,
+                            sort: FreshSort,
+                            page: Int,
+                        ): FreshPageData {
+                            calls += Triple(category, sort, page)
+                            return this@FreshViewModelTest.page(page)
+                        }
+                    }
+                val vm = model(backend)
+                runCurrent()
+                assertEquals(Triple(FreshCategory.ALL, FreshSort.FRESHEST, 1), calls.first())
+                vm.sort(FreshSort.VOTES)
+                runCurrent()
+                FreshCategory.entries.forEach { category ->
+                    vm.category(category)
+                    runCurrent()
+                    assertEquals(Triple(category, FreshSort.VOTES, 1), calls.last())
+                    assertEquals(1, vm.state.value.page)
+                }
+            } finally {
+                Dispatchers.resetMain()
+            }
+        }
+
     @Test fun freshViewOptionsAreIndependentAndBounded() {
         assertEquals(ViewOptions(), freshViewOptions(null))
         assertEquals(ViewOptions(), freshViewOptions("invalid"))
-        val decoded = freshViewOptions("""{"columns":30,"spacing":-4,"showBackdrop":true,"showTitles":false}""")
+        val decoded = freshViewOptions("""{"columns":30,"spacing":-4,"showBackdrop":true,"showTitles":false,"showDetails":true}""")
         assertEquals(12, decoded.columns)
         assertEquals(0, decoded.spacing)
         assertTrue(decoded.showBackdrop)
         assertFalse(decoded.showTitles)
+        assertTrue(decoded.showDetails)
     }
 
     @Test fun viewportPrefetchFillsWideGridWithoutWaitingForFocus() =

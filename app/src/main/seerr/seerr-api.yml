@@ -5662,6 +5662,9 @@ paths:
       tags: [search]
       parameters:
         - in: query
+          name: visibility
+          schema: { type: string, enum: [included, excluded, unknown, all], default: included }
+        - in: query
           name: category
           description: Persisted cross-media classification, intersected with mediaType.
           schema: { type: string, enum: [animation, documentary] }

@@ -35,6 +35,7 @@ internal enum class FreshSort(
     FRESHEST(SearchApi.SortFreshGet.FRESHEST),
     OLDEST(SearchApi.SortFreshGet.OLDEST),
     RATING(SearchApi.SortFreshGet.VOTE_AVERAGE),
+    VOTES(SearchApi.SortFreshGet.VOTE_COUNT),
 }
 
 internal data class FreshEntry(
@@ -52,6 +53,7 @@ internal data class FreshPageData(
     val totalResults: Int,
     val status: FreshStatus.Status,
     val entries: List<FreshEntry>,
+    val itemCount: Int = totalResults,
 )
 
 internal interface FreshBackend {
@@ -117,6 +119,7 @@ internal class SeerrFreshBackend(
                 mediaType = category.mediaType,
                 category = category.classification,
                 sort = sort.query,
+                visibility = SearchApi.VisibilityFreshGet.INCLUDED,
             )
         return FreshPageData(
             page = result.page,
@@ -124,6 +127,7 @@ internal class SeerrFreshBackend(
             totalResults = result.totalResults,
             status = result.status.status,
             entries = result.results.map { FreshEntry(it.toDiscoverItem(current)) },
+            itemCount = result.status.itemCount,
         )
     }
 }
@@ -138,8 +142,8 @@ internal fun FreshResult.toDiscoverItem(current: CurrentSeerr): DiscoverItem {
         overview = overview,
         availability = SeerrAvailability.from(mediaInfo?.status) ?: SeerrAvailability.UNKNOWN,
         releaseDate = toLocalDate(if (type == SeerrItemType.MOVIE) releaseDate else firstAirDate),
-        posterUrl = posterPath?.let { current.imageUrlBuilder(ImageType.PRIMARY, it) },
-        backDropUrl = backdropPath?.let { current.imageUrlBuilder(ImageType.BACKDROP, it) },
+        posterUrl = posterPath?.takeIf { it.isNotBlank() }?.let { current.imageUrlBuilder(ImageType.PRIMARY, it) },
+        backDropUrl = backdropPath?.takeIf { it.isNotBlank() }?.let { current.imageUrlBuilder(ImageType.BACKDROP, it) },
         logoUrl = null,
         jellyfinItemId = mediaInfo?.jellyfinId,
     )
